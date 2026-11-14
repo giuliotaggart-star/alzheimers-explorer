@@ -126,15 +126,19 @@ button.chip:hover, a.chip:hover { color: var(--bg); background: var(--cream); }
 .gfxwrap { position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .gfxbox { display: grid; place-items: center; }
 .gfx { display: block; width: 100%; height: auto; max-height: 27svh; }
-.knotrow { display: flex; align-items: center; min-height: 44px; }
-.knotbtn { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 4px 0 22px; font-family: var(--mono); font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cream); }
-.knotbtn::after { content: "+"; font-size: 16px; }
-.knotbtn[aria-expanded="true"]::after { content: "–"; }
-.knotbtn:hover { text-decoration: underline; text-underline-offset: 0.3em; }
 /* opened: on a phone the panel takes the graphic's place; on a wide screen it sits over it */
-.kpanel { gap: 10px; padding: 20px; }
-.knot-open .gfxbox { display: none; }
-.kpanel[hidden] { display: none; }
+.screen { position: relative; }
+.knotrow { display: flex; align-items: center; min-height: 96px; }
+.knotbtn { position: relative; display: inline-flex; align-items: center; min-height: 44px; font-family: var(--mono); font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cream); }
+.knotbtn .knothit { position: absolute; border-radius: 50%; cursor: pointer; }
+.knotbtn:hover .knotlbl { text-decoration: underline; text-underline-offset: 0.3em; }
+.knotbtn:focus-visible { outline: none; }
+.knotbtn:focus-visible .knotlbl, .knotbtn:focus-visible .knothit { outline: 3px solid var(--cream); outline-offset: 3px; }
+/* the panel: always laid out (so the thread knows where it is), shown when the thread reaches it */
+.kpanel { position: absolute; z-index: 4; display: flex; flex-direction: column; gap: 10px; padding: 20px; visibility: hidden; opacity: 0; transition: opacity 300ms ease, visibility 0s 300ms; }
+.screen .gfxbox { transition: opacity 400ms ease; }
+.screen.knot-open .gfxbox { opacity: 0.18; }
+.kpanel.open { visibility: visible; opacity: 1; transition: opacity 300ms ease, visibility 0s 0s; }
 .kbody, .kcap { font-size: 16px; line-height: 1.45; color: var(--cream); }
 .klines { display: flex; flex-direction: column; gap: 8px; font-size: 15px; line-height: 1.35; }
 .klines li { display: grid; grid-template-columns: 12px minmax(0, 1fr); column-gap: 10px; row-gap: 0; align-items: baseline; color: var(--muted); }
@@ -155,9 +159,7 @@ button.chip:hover, a.chip:hover { color: var(--bg); background: var(--cream); }
   .screen .inext { grid-area: p; align-self: start; padding-top: 12px; }
   .screen .sech { font-size: clamp(2.2rem, 3.6vw, 3.6rem); }
   .gfx { max-height: 52svh; }
-  .kpanel { position: absolute; z-index: 4; left: 0; right: 0; top: 50px; padding: 24px; max-height: calc(100% - 50px); overflow: auto; }
-  .knot-open .gfxbox { display: grid; visibility: hidden; }
-}
+    }
 
 /* ---------- 005 · the lab: "the instrument" (notebook/specs/00_lab_design.md) ---------- */
 .sec.labsec > .wrap, body[data-tab="home"] .sec.labsec > .wrap { max-width: none; }

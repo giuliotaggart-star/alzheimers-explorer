@@ -1104,6 +1104,148 @@
   }
   function htPointer(e) { const s0 = HT.title && HT.title.sec.getBoundingClientRect(); if (!s0 || s0.bottom < 0) return; HT.aim = { x: (e.clientX / window.innerWidth - 0.5) * 12, y: (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 12 }; }
   function htVis() { if (!document.hidden && HT.on && !HT.raf && !still()) HT.raf = requestAnimationFrame(htTick); }
+  /* ---------- part B: "Unravel this" is a real overhand knot tied in the thread, and it unties ----------
+     Closed: the thread curls round, crosses itself three times and passes through its own loop (an open trefoil), with a 6px gap in the
+     under strand at each crossing. Open: the same length of thread is paid out as a long rounded bight that runs down the left edge of the
+     explainer panel and under its bottom edge. Both are waypoint sets with the same number of points; each frame interpolates between them,
+     rebuilds the spline and rescales the sideways offsets so the length between the two anchors stays the same. */
+  const KNOT_BODY = [[-1.76, -1.26], [0.42, -0.91], [1.92, 0.75], [1.83, 2.29], [0.49, 2.64], [-0.8, 1.16], [-0.8, -1.16], [0.49, -2.64], [1.83, -2.29], [1.92, -0.75], [0.42, 0.91], [-1.76, 1.26]];
+  const KN = { reg: [], map: new Map() };
+  window.__thread.KN = KN; window.__thread.paint = (now) => htPaint(now == null ? performance.now() : now); window.__thread.toggle = (k, open) => knotToggle(k, open);   // read by the checks
+  function knotRegister(o) { KN.reg.push(o); KN.map.set(o.btn, o); o.e = 0; o.from = 0; o.to = 0; o.t0 = 0; o.dur = 0; return o; }
+  function localLen(pts, d0) {   // spline length through pts (anchors included), leaving and arriving vertically like the gutter around it
+    const segs = htSpline(pts, d0 || { x: 0, y: 1 }); let L = 0; segs.forEach((g) => { L += bezLen(g); }); return L;
+  }
+  // the bight: down from A, out to the panel's left edge, down it, under the panel's bottom edge as a rounded hairpin of run w, back to B
+  function bightPoly(k, w) {
+    const { gx, A, dx, r, y1, B } = k.g, out = [];
+    const arc = (cx, cy, a0, a1) => { const n = 8; for (let i = 1; i <= n; i += 1) { const a = a0 + (a1 - a0) * i / n; out.push({ x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) }); } };
+    const H = Math.PI / 2;
+    out.push({ x: gx, y: A.y }); out.push({ x: gx, y: A.y + 18 });
+    arc(gx + r, A.y + 18, Math.PI, H);                     // south to east
+    out.push({ x: gx + dx - r, y: A.y + 18 + r });
+    arc(gx + dx - r, A.y + 18 + 2 * r, -H, 0);             // east to south: now on the panel's left edge
+    out.push({ x: gx + dx, y: y1 - r });
+    arc(gx + dx + r, y1 - r, Math.PI, H);                  // south to east: under the panel's bottom edge
+    out.push({ x: gx + dx + r + w, y: y1 });
+    arc(gx + dx + r + w, y1 + r, -H, H);                   // the hairpin: east, round, west
+    out.push({ x: gx + r, y: y1 + 2 * r });
+    arc(gx + r, B.y, -H, -Math.PI);                         // west to south into B
+    out.push({ x: gx, y: B.y });
+    return out;
+  }
+  const polyLen = (p) => { let L = 0; for (let i = 1; i < p.length; i += 1) L += Math.hypot(p[i].x - p[i - 1].x, p[i].y - p[i - 1].y); return L; };
+  const atFrac = (p, f) => { const L = polyLen(p) * f; let acc = 0; for (let i = 1; i < p.length; i += 1) { const d = Math.hypot(p[i].x - p[i - 1].x, p[i].y - p[i - 1].y); if (acc + d >= L) { const t = (L - acc) / (d || 1); return { x: p[i - 1].x + (p[i].x - p[i - 1].x) * t, y: p[i - 1].y + (p[i].y - p[i - 1].y) * t }; } acc += d; } return p[p.length - 1]; };
+
+  function knotGeometry(k) {
+    const phone = HT.geo.phone, u = phone ? 12 : 17, gx = HT.geo.gx, r = phone ? 26 : 42;
+    const br = pageRect(k.btn), C = { x: gx + 5 * u, y: br.t + br.h / 2 };
+    // the label sits to the right of the knot; the knot itself is part of the same button
+    const want = Math.max(0, Math.round(C.x + 1.92 * u + 16 - br.l));
+    if (k.lbl.style.marginLeft !== want + 'px') k.lbl.style.marginLeft = want + 'px';
+    Object.assign(k.hit.style, { left: Math.round(C.x - 2.6 * u - br.l) + 'px', top: Math.round(C.y - 3.1 * u - br.t) + 'px', width: Math.round(5 * u) + 'px', height: Math.round(6.2 * u) + 'px' });
+    // the panel: to the right of the bight, its top a little above the knot
+    const dx = 2 * r + 8, sr = pageRect(k.screen);
+    const left = gx + dx + 24, top = C.y + 34;   // below the knot's row, so the button stays visible to tie it again
+    const width = Math.max(200, Math.min(phone ? 999 : 560, sr.r - 16 - left));
+    Object.assign(k.panel.style, { left: Math.round(left - sr.l) + 'px', top: Math.round(top - sr.t) + 'px', width: Math.round(width) + 'px' });
+    const pb = top + k.panel.offsetHeight;
+    const S = KNOT_BODY[0], E = KNOT_BODY[KNOT_BODY.length - 1], P = (x, y) => ({ x: C.x + x * u, y: C.y + y * u });
+    const A = P(-5, S[1] - 6.5);
+    const closed = [P(-5, S[1] - 3.6), P(-4.35, S[1] - 1.8), P(-3.4, S[1] - 0.5), P(-2.6, S[1] - 0.05), ...KNOT_BODY.map(([x, y]) => P(x, y)), P(-2.6, E[1] + 0.05), P(-3.4, E[1] + 0.5), P(-4.35, E[1] + 1.8), P(-5, E[1] + 3.6), P(-5, E[1] + 6.5)];
+    const y1 = pb + 26 + r, Bv = { x: gx, y: y1 + 3 * r + 10 };
+    for (let y = closed[closed.length - 1].y + 110; y < Bv.y - 60; y += 110) closed.push({ x: gx, y });
+    k.g = { gx, A, B: Bv, dx, r, y1, C, u };
+    k.closed = closed;
+    k.L0 = localLen([A, ...closed, Bv]);
+    // the same number of points as the closed set, at the same fractions of the way along
+    const cum = [0]; const all = [A, ...closed, Bv];
+    for (let i = 1; i < all.length; i += 1) cum.push(cum[i - 1] + Math.hypot(all[i].x - all[i - 1].x, all[i].y - all[i - 1].y));
+    const sample = (w) => { const poly = bightPoly(k, w); return closed.map((_, j) => atFrac(poly, cum[j + 1] / cum[cum.length - 1])); };
+    // the hairpin run that makes the open spline exactly as long as the knot's thread
+    let lo = 0, hi = 2000;
+    for (let it = 0; it < 30; it += 1) { const m = (lo + hi) / 2; if (localLen([A, ...sample(m), Bv]) < k.L0) lo = m; else hi = m; }
+    k.w = lo;
+    k.open = sample(k.w);
+  }
+  HT.knotsAt = (sec, events) => { sec.querySelectorAll('.knotbtn').forEach((btn) => { const k = KN.map.get(btn); if (!k || !btn.isConnected) return; knotGeometry(k); events.push({ type: 'knot', y: k.g.A.y, k }); }); };
+  HT.knotWaypoints = (ev, wp, add, gutterTo) => {
+    const k = ev.k;
+    gutterTo(k.g.A.y - 1);
+    k.iA = wp.length; add(k.g.A.x, k.g.A.y, 0, true);
+    k.closed.forEach((q) => add(q.x, q.y, 0, true));
+    k.iB = wp.length; add(k.g.B.x, k.g.B.y, 0, true);
+  };
+  // one frame: each knot's points between its anchors, interpolated, then rescaled sideways to hold the length
+  HT.knotsFrame = (P, now, still0) => {
+    KN.reg.forEach((k) => {
+      if (k.iA == null || !k.btn.isConnected || k.iB >= P.length) return;
+      if (k.t0) { const t = still0 ? 1 : Math.min(1, (now - k.t0) / k.dur); k.e = k.from + (k.to - k.from) * easeIO(t); if (t >= 1) k.t0 = 0; }
+      const e = k.e, n = k.closed.length, gx = k.g.gx;
+      const breathe = (e === 0 && !still0) ? 1 + 0.03 * Math.sin(2 * Math.PI * now / 4000) : 1;   // idle: tightens and loosens by 3% over 4 seconds
+      const pts = k.closed.map((c, j) => {
+        let x = c.x, y = c.y;
+        if (breathe !== 1 && j >= 4 && j < 4 + KNOT_BODY.length) { x = k.g.C.x + (x - k.g.C.x) * breathe; y = k.g.C.y + (y - k.g.C.y) * breathe; }
+        return { x: x + (k.open[j].x - x) * e, y: y + (k.open[j].y - y) * e };
+      });
+      let s = 1;
+      if (e > 0.0005) {
+        const lenAt = (sc) => localLen([k.g.A, ...pts.map((q) => ({ x: gx + (q.x - gx) * sc, y: q.y })), k.g.B]);
+        let lo = 0.2, hi = 4;
+        for (let it = 0; it < 22; it += 1) { const m = (lo + hi) / 2; if (lenAt(m) < k.L0) lo = m; else hi = m; }
+        s = (lo + hi) / 2;
+      }
+      for (let j = 0; j < n; j += 1) P[k.iA + 1 + j] = { x: gx + (pts[j].x - gx) * s, y: pts[j].y };
+      k.s = s;
+      if (HT.knotLog) HT.knotLog.push({ i: KN.reg.indexOf(k), e, s, len: localLen(P.slice(k.iA, k.iB + 1)), L0: k.L0 });
+    });
+    return P;
+  };
+  // the crossings: at each one the strand passing underneath gets a 6px gap in the background colour; they fade out by 40% of the untying
+  HT.knotsPaint = () => {
+    const bg = css('--bg', '#17171B'), cream = css('--cream', '#FBE9CF'), NS = SVG_NS;
+    HT.gaps.replaceChildren();
+    KN.reg.forEach((k) => {
+      if (k.iA == null || !HT.segs || k.iB > HT.segs.length) return;
+      const op = Math.max(0, 1 - k.e / 0.4);
+      if (op <= 0) return;
+      const r0 = k.g.C, vy = window.scrollY, vh = window.innerHeight;
+      if (r0.y < vy - vh || r0.y > vy + 2 * vh) return;
+      const poly = [];
+      for (let i = k.iA; i < k.iB; i += 1) { const g = HT.segs[i]; for (let q = 0; q < 12; q += 1) poly.push(bez(g, q / 12)); }
+      const cum = [0]; for (let i = 1; i < poly.length; i += 1) cum.push(cum[i - 1] + Math.hypot(poly[i].x - poly[i - 1].x, poly[i].y - poly[i - 1].y));
+      const ccw = (a, b, c) => (c.y - a.y) * (b.x - a.x) - (b.y - a.y) * (c.x - a.x);
+      const ev = [];
+      for (let i = 0; i < poly.length - 1; i += 1) for (let j = i + 3; j < poly.length - 1; j += 1) {
+        const a = poly[i], b = poly[i + 1], c = poly[j], d = poly[j + 1];
+        if (ccw(a, c, d) * ccw(b, c, d) < 0 && ccw(a, b, c) * ccw(a, b, d) < 0) { ev.push({ at: i, x: j, id: ev.length }); ev.push({ at: j, x: i, id: ev.length - 1 }); }
+      }
+      ev.sort((p, q) => p.at - q.at);
+      const g = document.createElementNS(NS, 'g'); g.setAttribute('opacity', op.toFixed(3));
+      // along the rope, crossings alternate over and under; draw a background halo along each over strand, then the strand again on top
+      ev.forEach((x, n) => {
+        if (n % 2) return;
+        let a = x.at, b = x.at; while (a > 0 && cum[x.at] - cum[a] < 13) a -= 1; while (b < poly.length - 1 && cum[b] - cum[x.at] < 13) b += 1;
+        const pts = poly.slice(a, b + 1).map((p) => `${f2(p.x)},${f2(p.y)}`).join(' ');
+        const halo = document.createElementNS(NS, 'polyline'); halo.setAttribute('points', pts); halo.setAttribute('fill', 'none'); halo.setAttribute('stroke', bg); halo.setAttribute('stroke-width', '15'); halo.setAttribute('stroke-linecap', 'butt');
+        const over = document.createElementNS(NS, 'polyline'); over.setAttribute('points', pts); over.setAttribute('fill', 'none'); over.setAttribute('stroke', cream); over.setAttribute('stroke-width', '3'); over.setAttribute('stroke-linecap', 'butt');
+        g.append(halo, over);
+      });
+      HT.gaps.append(g);
+    });
+  };
+  function knotToggle(k, open) {
+    const now = performance.now();
+    k.isOpen = open == null ? !k.isOpen : open;
+    k.btn.setAttribute('aria-expanded', String(k.isOpen));
+    k.from = k.e; k.to = k.isOpen ? 1 : 0; k.t0 = now; k.dur = k.isOpen ? 900 : 700;
+    clearTimeout(k.pt);
+    if (k.isOpen) { if (still()) k.panel.classList.add('open'); else k.pt = setTimeout(() => k.panel.classList.add('open'), 560); }
+    else k.panel.classList.remove('open');
+    if (still()) { k.e = k.to; k.t0 = 0; htPaint(now); }
+    if (k.onToggle) k.onToggle(k.isOpen);
+  }
+
   function threadStop() {
     HT.on = false;
     if (HT.raf) cancelAnimationFrame(HT.raf); HT.raf = 0;
@@ -1524,6 +1666,7 @@
     const cells = list(data.cellTypes);
     const sec = h('section', { class: 'sec insights', id: def.id, 'data-id': def.id, 'aria-label': def.name, 'data-tint': def.tint || 'coral', 'data-glow-x': isNum(def.glowX) ? def.glowX : 50, 'data-glow-y': isNum(def.glowY) ? def.glowY : 100 });
     const K = items.map(() => ({ open: false }));   // which knots are open
+    KN.reg.length = 0; KN.map.clear();
     const seen = new Set();
     const screens = [];
     const gfxOf = [gfxCauses, gfxProteins, gfxCells, gfxSmudge];
@@ -1533,8 +1676,11 @@
       const g = (gfxOf[i] || gfxCells)(it);
       const knot = it.knot;
       const kid = `knot-${i}`;
-      const panel = knot ? h('div', { class: 'card kpanel', id: kid, hidden: true, role: 'region', 'aria-label': knot.title || '' }, knotBody(knot, i)) : null;
-      const btn = knot ? h('button', { type: 'button', class: 'knotbtn', 'aria-expanded': 'false', 'aria-controls': kid, 'data-k': 'knot-' + i, onclick: () => toggleKnot(i) }, knot.label) : null;
+      const panel = knot ? h('div', { class: 'card kpanel', id: kid, role: 'region', 'aria-label': knot.title || '' }, knotBody(knot, i)) : null;
+      // the knot drawn in the thread and the label beside it are one button
+      const hit = knot ? h('span', { class: 'knothit', 'aria-hidden': 'true' }) : null;
+      const lbl = knot ? h('span', { class: 'knotlbl', text: knot.label }) : null;
+      const btn = knot ? h('button', { type: 'button', class: 'knotbtn', 'aria-expanded': 'false', 'aria-controls': kid, 'data-k': 'knot-' + i, onclick: () => toggleKnot(i) }, hit, lbl) : null;
       const isLast = i === items.length - 1;
       const next = pill(pv.nextLabel, () => (isLast ? go(nextId(def)) : goScreen(i + 1)), { 'data-k': 'next-' + i });
       const el = h('div', { class: 'screen', 'data-i': String(i) },
@@ -1542,9 +1688,10 @@
           i === 0 && badge(n, def.name),
           h('h2', { class: 'sech', tabindex: '-1' }, it.headline),
           h('p', { class: 'ibody' }, it.body)),
-        h('div', { class: 'gfxwrap' }, knot && h('div', { class: 'knotrow' }, btn), h('div', { class: 'gfxbox' }, g.el), panel),
-        h('div', { class: 'inext' }, next));
-      screens.push({ el, g, panel, btn, it });
+        h('div', { class: 'gfxwrap' }, knot && h('div', { class: 'knotrow' }, btn), h('div', { class: 'gfxbox' }, g.el)),
+        h('div', { class: 'inext' }, next),
+        panel);
+      screens.push({ el, g, panel, btn, it, kn: knot ? knotRegister({ btn, hit, lbl, panel, screen: el, onToggle: (open) => { K[i].open = open; el.classList.toggle('knot-open', open); if (open) playKnot(i); } }) : null });
     });
     sec.append(...screens.map((x) => x.el));
     sec._state = () => ({ seen: [...seen] });   // read by the checks
@@ -1577,15 +1724,8 @@
       const el = screens[i].el;
       scrollToY(topOf(el), () => { const hd = el.querySelector('h2'); if (hd) hd.focus({ preventScroll: true }); });
     }
-    // the knot button opens and closes its panel (the thread's own part in it arrives in part B)
-    function toggleKnot(i) {
-      const k = K[i], sc = screens[i];
-      k.open = !k.open;
-      sc.btn.setAttribute('aria-expanded', String(k.open));
-      sc.panel.hidden = !k.open;
-      sc.el.classList.toggle('knot-open', k.open);
-      if (k.open) playKnot(i);
-    }
+    // the knot unties in the thread and the panel fades in as the thread reaches it; pressing again ties it back up
+    function toggleKnot(i) { if (screens[i].kn) knotToggle(screens[i].kn); }
     sec.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { const i = K.findIndex((k) => k.open); if (i >= 0) { toggleKnot(i); screens[i].btn.focus(); } } });
 
     /* ---------- each graphic plays once, when its screen is 60% in view ---------- */
