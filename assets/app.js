@@ -1581,10 +1581,17 @@
   }
 
   /* ---------- DotMatrix: every headline figure is drawn in the Doto dot-matrix face and lights up left to right when it changes ---------- */
-  function dm(text, cls) { const el = h('span', { class: 'dm' + (cls ? ' ' + cls : '') }); el.textContent = String(text); return el; }
+  // The font's own full stop has a tail and reads as a comma, so every decimal point is drawn here as a square dot on the baseline.
+  function dmText(el, text) {
+    const parts = String(text).split('.');
+    el.replaceChildren();
+    parts.forEach((part, i) => { if (i) el.append(h('span', { class: 'pt', 'aria-hidden': 'true' }, '.')); if (part) el.append(part); });
+    el.dataset.v = String(text);
+  }
+  function dm(text, cls) { const el = h('span', { class: 'dm' + (cls ? ' ' + cls : '') }); dmText(el, text); return el; }
   function dmSet(el, text, animate) {
-    if (el.textContent === String(text)) return;
-    el.textContent = String(text);
+    if (el.dataset.v === String(text)) return;
+    dmText(el, text);
     if (animate && !still()) { el.classList.remove('lit'); void el.offsetWidth; el.classList.add('lit'); }
   }
 
@@ -1630,17 +1637,17 @@
 
   /* ---------- readout strip: the two medians, the change in plain words, the donors compared, and the meter ---------- */
   function readoutStrip() {
-    const ui = LUI().common || {};
+    const ui = LUI().readout || {};
     const mk = (label) => { const fig = dm(''); const unit = h('span', { class: 'rdunit' }); return { box: h('div', { class: 'rd' }, monoLabel(label, 'p'), h('div', { class: 'rdv' }, fig, unit)), fig, unit, label }; };
-    const a = mk(ui.median), b = mk(ui.median), c = mk(ui.change), d = mk(ui.donors);
+    const a = mk(ui.first), b = mk(ui.last), c = mk(ui.change), d = mk(ui.donors);
     const meter = evidenceMeter();
     const el = h('div', { class: 'readouts' }, a.box, b.box, c.box, d.box, meter.el);
     return {
       el,
       update(S, animate) {
         const set = (cell, text, unit, i) => { const go = () => { dmSet(cell.fig, text, animate); cell.unit.textContent = unit || ''; cell.box.classList.add('on'); }; if (animate && !still()) setTimeout(go, i * 260); else go(); };
-        const lab = (g) => `${ui.median} ${g}`;
-        a.box.firstChild.textContent = lab(S.first.name); b.box.firstChild.textContent = lab(S.last.name);
+        a.box.firstChild.textContent = fill(ui.first, { firstGroup: S.first.name, lastGroup: S.last.name });
+        b.box.firstChild.textContent = fill(ui.last, { firstGroup: S.first.name, lastGroup: S.last.name });
         const unit = shortUnit(S.unit) === '%' ? '%' : S.unit;
         set(a, num(S.first.median, S.dec), unit, 0); set(b, num(S.last.median, S.dec), unit, 1);
         set(c, foldWords(S.Q.fold), '', 2);
@@ -2181,7 +2188,7 @@
       plot.colourBy(new Map(data.donors.map((d) => [d.id, tintOf.get(String(d[k]))])));
       const legend = h('p', { class: 'legend' }, kinds.map((x) => h('span', {}, h('i', { class: 'ldot', style: `background:${tintOf.get(x)}` }), x)));
       const groups = V2.Q.groups;
-      const table = h('table', { class: 'cnt' }, h('thead', {}, h('tr', {}, h('th', { scope: 'col', text: ui.common.donors }), kinds.map((x) => h('th', { scope: 'col', text: x })))),
+      const table = h('table', { class: 'cnt' }, h('thead', {}, h('tr', {}, h('th', { scope: 'col', text: (L.tableColumns || {}).n }), kinds.map((x) => h('th', { scope: 'col', text: x })))),
         h('tbody', {}, groups.map((g) => h('tr', {}, h('th', { scope: 'row', text: g.name }), kinds.map((x) => h('td', { text: String(g.rows.filter((r) => String(r.donor[k]) === x).length) }))))));
       const lines = [V2.first, V2.last].map((g) => { const counts = kinds.map((x) => ({ x, n: g.rows.filter((r) => String(r.donor[k]) === x).length })).sort((a, b) => b.n - a.n)[0]; return g.n && counts.n / g.n > 0.7 ? h('p', { class: 'lop' }, fill(L.lopsided, { group: g.name, kind: counts.x, variable: ui.check[mode] })) : null; });
       checkOut.append(legend, table, ...lines.filter(Boolean));

@@ -164,6 +164,7 @@ button.chip:hover, a.chip:hover { color: var(--bg); background: var(--cream); }
 /* ---------- 005 · the lab: "the instrument" (notebook/specs/00_lab_design.md) ---------- */
 .sec.labsec > .wrap, body[data-tab="home"] .sec.labsec > .wrap { max-width: none; }
 .dm { font-family: var(--dot); font-weight: 700; color: var(--cream); letter-spacing: 0.04em; line-height: 1; display: inline-block; }
+.dm .pt { display: inline-block; width: 0.17em; height: 0.17em; margin: 0 0.07em 0 0.05em; background: var(--cream); color: transparent; overflow: hidden; white-space: nowrap; vertical-align: baseline; }
 .dm.lit { animation: dmlit 300ms steps(10, end) both; }
 @keyframes dmlit { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 .labpick .pickhead { display: flex; align-items: center; justify-content: space-between; }
@@ -212,7 +213,7 @@ button.chip:hover, a.chip:hover { color: var(--bg); background: var(--cream); }
 .rd .label, .evm .label { font-size: 10px; letter-spacing: 0.12em; color: var(--muted); }
 .rdv { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
 .rdv .dm { font-size: 22px; }
-.rdunit { font-family: var(--mono); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.rdunit { font-family: var(--mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .evm { padding: 10px 12px; min-width: 0; }
 .evrow { display: flex; align-items: center; gap: 12px; margin-top: 6px; flex-wrap: wrap; }
 .evsegs { display: flex; gap: 4px; }
@@ -220,6 +221,7 @@ button.chip:hover, a.chip:hover { color: var(--bg); background: var(--cream); }
 .evs.on { background: var(--cream); }
 .evp { display: inline-flex; align-items: baseline; gap: 6px; }
 .evp .dm { font-size: 20px; }
+.evp .label { font-size: 12px; }
 .evword { display: block; margin-top: 6px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cream); }
 .dcard { display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 10px 12px; border-top: 1px solid var(--rule); min-height: 48px; }
 .dcard.empty { min-height: 48px; }
