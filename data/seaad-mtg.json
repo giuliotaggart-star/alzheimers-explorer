@@ -55,9 +55,8 @@
  },
  "hero": {
   "question": "PLACEHOLDER: what is really going on inside a brain with dementia?",
-  "tagline": "{{donorTotal}} people gave their brains to science. See what their cells can tell us about Alzheimer’s.",
-  "cta": "Start",
-  "hint": "8 MINUTES · NO SIGN-UP"
+  "tagline": "A taste of university science. Start with dementia.",
+  "cta": "Start"
  },
  "video": {
   "src": "assets/video/data-journey.mp4",
@@ -265,7 +264,7 @@
   "statsHeading": "Summary for your notes",
   "snapshotLabel": "Generate research snapshot card",
   "snapshotTitle": "Research snapshot",
-  "snapshotQuestion": "{{metricLabel}} across {{groupingLabel}} in {{cellLabel}}",
+  "snapshotQuestion": "{{cellLabel}}: {{metricLower}}, by {{groupingShort}}",
   "snapshotDone": "Snapshot saved to your downloads.",
   "snapshotBridge": "Turn it into a {{prizeValue}} essay entry",
   "launchpads": [
@@ -302,9 +301,8 @@
    "matters": "Why it matters"
   },
   "curiousLabel": "For the curious",
-  "effectLabel": "Size of the difference (Cohen’s d)",
-  "effectUnit": "SD",
-  "effectNote": "The gap between {{firstGroup}} and {{lastGroup}}, measured in standard deviations (the typical spread between donors).",
+  "effectLabel": "{{lastGroup}} compared with {{firstGroup}}",
+  "effectNote": "Median {{medianLastShort}} in {{lastGroup}}, {{medianFirstShort}} in {{firstGroup}}.",
   "effectWords": {
    "small": "A small difference",
    "moderate": "A moderate difference",
@@ -314,7 +312,25 @@
   "pValueLabel": "Adjusted p-value",
   "moreLabel": "More",
   "chooseLabel": "Pick a simulation",
-  "modelHeading": "A model answer"
+  "modelHeading": "A model answer",
+  "minDonorsPerGroup": 5,
+  "tooFewLabel": "Too few donors to compare",
+  "tooFewNote": "A group needs at least {{minDonors}} donors before we compare it. The dots are still shown.",
+  "dLabel": "Effect size (Cohen’s d)",
+  "dNote": "Between {{firstGroup}} and {{lastGroup}}, in standard deviations (the typical spread between donors).",
+  "effectUnit": "SD",
+  "foldWords": {
+   "higher": "about {{foldTimes}} times higher",
+   "lower": "about {{foldPct}}% lower",
+   "same": "about the same"
+  },
+  "noRatioLabel": "Not a fair ratio",
+  "noRatioNote": "The middle value in {{firstGroup}} is zero, so a ratio would mean nothing. The dots are still shown.",
+  "uLabel": "Mann–Whitney U",
+  "uPLabel": "p-value (two-sided, approximate, not adjusted for other comparisons)",
+  "uNote": "A rank test on donor values: {{firstGroup}} against {{lastGroup}}.",
+  "sizesLabel": "Donors in each group",
+  "sizesNote": "{{nFirst}} in {{firstGroup}}, {{nLast}} in {{lastGroup}}."
  },
  "glossary": [
   {
@@ -1124,7 +1140,7 @@
   {
    "id": "braak",
    "key": "braak",
-   "label": "Braak stage",
+   "label": "Tau tangle spread",
    "plainLabel": "Tau tangle spread",
    "order": [
     "0",
@@ -1135,10 +1151,15 @@
     "V",
     "VI"
    ],
-   "ends": [
-    "Less damage",
-    "More damage"
-   ]
+   "axisTitle": "How far tau tangles have spread",
+   "bandNotes": {
+    "Early": "Tangles in one small area",
+    "Middle": "Tangles spreading",
+    "Late": "Tangles across the brain"
+   },
+   "explainer": "Tau tangles are clumps of protein that build up inside neurons. The further they spread, the later the stage.",
+   "drawerLine": "These three bands group the Braak stages pathologists use: 0 to II, III to IV, V to VI.",
+   "shortName": "tau stage"
   },
   {
    "id": "cognitive",

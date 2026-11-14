@@ -14,6 +14,7 @@ TOKENS = {
     "prizeValue", "wordsMin", "wordsMax", "donorTotal", "cellsTotal", "deadline",
     "metricLabel", "cellLabel", "groupingLabel", "unit", "firstGroup", "lastGroup", "medianFirst", "medianLast",
     "nDonors", "trend", "prediction", "donorId", "value", "age", "sex", "n",
+    "nFirst", "nLast", "medianFirstShort", "medianLastShort", "metricLower", "groupingShort", "foldTimes", "foldPct", "diffMedians", "minDonors",
     "answered", "total", "score", "benchmarkMean", "count", "target", "src",
 }
 SECTION_IDS = {"question", "video", "poll", "pivot", "lab", "explore", "further"}
@@ -218,13 +219,31 @@ def check(doc):
 
     placeholders = 0
     for path, text in strings(doc):
-        if "PLACEHOLDER" in text and path != "meta.placeholderNotice":
+        if "PLACEHOLDER" in text and (path != "meta.placeholderNotice" or (doc.get("meta") or {}).get("PLACEHOLDER") is not True):
             placeholders += 1
         for name in TOKEN.findall(text):
             if name not in TOKENS:
                 errors.append(f"{path}: unknown token {{{{{name}}}}}")
-    if placeholders:
+    if placeholders and (doc.get("meta") or {}).get("PLACEHOLDER") is not True:
+        # the footer note and #check only exist while the flag is on: with it off, a visitor could read PLACEHOLDER unwarned
+        errors.append(f"{placeholders} pieces of text still say PLACEHOLDER but meta.PLACEHOLDER is not true. Finish the prose first, or put the flag back on")
+    elif placeholders:
         warnings.append(f"{placeholders} pieces of text still say PLACEHOLDER")
+    for key in ("caseStudies", "explore"):
+        for path, text in strings({key: doc.get(key)}):
+            if re.search(r"\b(causes?|caused|causing|leads? to|led to|drives?|driven by|results? in)\b", text, re.I):
+                warnings.append(f"writing: {path}: says cause. One snapshot per donor shows association only: use “higher in people with…”")
+    for g in doc.get("groupings") or []:
+        # "Braak" is a word students have not met: allowed only in drawerLine, never in a label, axis or band name
+        for field in ("label", "plainLabel", "axisTitle", "explainer"):
+            if re.search(r"braak", str(g.get(field) or ""), re.I):
+                errors.append(f"groupings[{g.get('id')}].{field}: the word Braak may only appear in drawerLine")
+        for name in list(g.get("order") or []) + list((g.get("bandNotes") or {}).values()) + list(g.get("ends") or []):
+            if re.search(r"braak", str(name), re.I):
+                errors.append(f"groupings[{g.get('id')}]: the word Braak may only appear in drawerLine (found in '{name}')")
+    mdp = (doc.get("lab") or {}).get("minDonorsPerGroup")
+    if not (is_num(mdp) and mdp >= 5):
+        errors.append("lab.minDonorsPerGroup must be a number, 5 or more (the fewest donors a group may have before an effect size is shown)")
     return errors, warnings
 
 

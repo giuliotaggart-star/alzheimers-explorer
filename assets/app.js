@@ -121,6 +121,7 @@
   /* ---------- data access ---------- */
 
   // Everyday words first; the technical term goes underneath, in a mono label.
+  const lowerFirst = (t) => (/^[A-Z][a-z]/.test(String(t)) ? String(t).charAt(0).toLowerCase() + String(t).slice(1) : String(t));
   const label = (x) => (x ? (isText(x.plainLabel) ? x.plainLabel : x.label) || x.id || '' : '');
   const tech = (x) => (x && isText(x.label) && x.label !== label(x) ? x.label : '');
   const byId = (arr, id) => list(arr).find((x) => x && x.id === id) || null;
@@ -149,6 +150,32 @@
     if (!a || !b || a === b || a.n < 2 || b.n < 2) return NaN;
     const pooled = Math.sqrt(((a.n - 1) * a.sd ** 2 + (b.n - 1) * b.sd ** 2) / (a.n + b.n - 2));
     return pooled > 0 ? (b.mean - a.mean) / pooled : NaN;
+  }
+  // Fold change: median of the last group over median of the first. Undefined when the first median is not above zero.
+  const foldChange = (a, b) => (a && b && a !== b && a.median > 0 && isNum(b.median) ? b.median / a.median : NaN);
+  // Mann-Whitney U on the two end groups' donor values (normal approximation with tie correction and continuity correction).
+  function normCdf(z) {
+    const t = 1 / (1 + 0.2316419 * Math.abs(z));
+    const p = 0.3989422804 * Math.exp(-z * z / 2) * t * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
+    return z > 0 ? 1 - p : p;
+  }
+  function mannWhitney(xs, ys) {
+    const n1 = xs.length, n2 = ys.length;
+    if (n1 < 1 || n2 < 1) return null;
+    const all = xs.map((v) => ({ v, g: 0 })).concat(ys.map((v) => ({ v, g: 1 }))).sort((p, q) => p.v - q.v);
+    let r1 = 0, tie = 0;
+    for (let i = 0; i < all.length;) {
+      let j = i;
+      while (j < all.length && all[j].v === all[i].v) j += 1;
+      const rank = (i + 1 + j) / 2, t = j - i;
+      for (let k = i; k < j; k += 1) if (all[k].g === 0) r1 += rank;
+      tie += t ** 3 - t;
+      i = j;
+    }
+    const u1 = r1 - n1 * (n1 + 1) / 2, u2 = n1 * n2 - u1, n = n1 + n2;
+    const sd = Math.sqrt(n1 * n2 / 12 * ((n + 1) - tie / (n * (n - 1))));
+    const z = sd > 0 ? (Math.abs(u1 - n1 * n2 / 2) - 0.5) / sd : 0;
+    return { u: Math.min(u1, u2), p: Math.min(1, Math.max(0, 2 * (1 - normCdf(Math.max(0, z))))), n1, n2 };
   }
   function stratumOf(donor, conf) {
     if (!conf) return null;
@@ -189,14 +216,18 @@
       trend = Math.abs(diff) < 0.5 * spread ? 'same' : diff > 0 ? 'up' : 'down';
     }
     const dec = isNum(metric.decimals) ? metric.decimals : 1;
-    return { q, metric, cell, grouping, conf, strata, groups, first, last, trend, dec, unit: metric.unit, d: cohensD(first, last), max: Math.max(0, ...rows.map((r) => r.value)) };
+    return { q, metric, cell, grouping, conf, strata, groups, first, last, trend, dec, unit: metric.unit, d: cohensD(first, last), fold: foldChange(first, last), mw: first && last && first !== last ? mannWhitney(first.rows.map((r) => r.value), last.rows.map((r) => r.value)) : null, max: Math.max(0, ...rows.map((r) => r.value)) };
   }
+  // "% of all cells" becomes "%" where the sentence already says what is counted
+  const shortUnit = (u) => (/^%/.test(String(u || '')) ? '%' : u);
   function questionVars(Q) {
     if (!Q) return {};
     return {
-      metricLabel: label(Q.metric), cellLabel: label(Q.cell), groupingLabel: label(Q.grouping), unit: Q.unit || ui('unitMissing'),
+      metricLabel: label(Q.metric), metricLower: lowerFirst(label(Q.metric)), groupingShort: isText(Q.grouping.shortName) ? Q.grouping.shortName : label(Q.grouping), cellLabel: label(Q.cell), groupingLabel: label(Q.grouping), unit: Q.unit || ui('unitMissing'),
       firstGroup: Q.first && Q.first.name, lastGroup: Q.last && Q.last.name,
-      medianFirst: Q.first && qty(Q.first.median, Q.unit, Q.dec), medianLast: Q.last && qty(Q.last.median, Q.unit, Q.dec),
+      nFirst: Q.first && qty(Q.first.n, donorUnit(), 0), nLast: Q.last && qty(Q.last.n, donorUnit(), 0),
+      diffMedians: Q.first && Q.last && qty(Q.last.median - Q.first.median, Q.unit, Q.dec),
+      medianFirst: Q.first && qty(Q.first.median, Q.unit, Q.dec), medianFirstShort: Q.first && qty(Q.first.median, shortUnit(Q.unit), Q.dec), medianLastShort: Q.last && qty(Q.last.median, shortUnit(Q.unit), Q.dec), medianLast: Q.last && qty(Q.last.median, Q.unit, Q.dec),
       nDonors: qty(Q.groups.reduce((a, g) => a + g.n, 0), donorUnit(), 0),
       trend: ((data.lab || {}).trendWords || {})[Q.trend] || Q.trend,
     };
@@ -226,13 +257,21 @@
     return s('circle', Object.assign({ cx: x, cy: y, r }, attrs));
   }
 
+  // Where the label already says what the unit says ("Share of all cells" / "% of all cells"), show the unit alone.
+  function yTitle(Q) {
+    const unit = Q.unit || ui('unitMissing');
+    const bare = String(unit).replace(/^%\s*/, '').toLowerCase();
+    return bare && label(Q.metric).toLowerCase().includes(bare) ? unit : `${label(Q.metric)} (${unit})`;
+  }
   // Draws with literal attributes, so the same SVG can be exported as a picture in the same dark skin.
   function drawChart(Q, width, forExport) {
     const lab = data.lab || {};
     const W = Math.max(280, Math.round(width));
     const narrow = W < 520;
     const ends = list(Q.grouping.ends);
-    const m = { l: narrow ? 44 : 56, r: 14, t: 52, b: ends.length === 2 ? 92 : 70 };
+    const notes = Q.grouping.bandNotes || {};
+    const subs = (forExport || window.innerWidth >= 480) && Q.groups.some((g) => isText(notes[g.name]));
+    const m = { l: narrow ? 44 : 56, r: 14, t: 52, b: ends.length === 2 ? 92 + (subs ? 18 : 0) : 94 + (subs ? 24 : 0) };
     const H = (narrow ? 300 : 360) + m.b - 70;
     const cream = css('--cream', '#FBE9CF');
     const muted = css('--muted', '#A8A29A');
@@ -249,7 +288,7 @@
       'aria-label': [label(Q.metric), label(Q.cell), label(Q.grouping)].filter(Boolean).join(', ') });
     if (forExport) svg.append(s('rect', { width: W, height: H, fill: css('--card', '#1A1A1D') }));
     // axis title: everyday words, with the technical term beneath in mono
-    svg.append(s('text', { x: 0, y: 16, fill: cream, 'font-size': 15, 'font-weight': 600 }, `${label(Q.metric)} (${Q.unit || ui('unitMissing')})`));
+    svg.append(s('text', { x: 0, y: 16, fill: cream, 'font-size': 15, 'font-weight': 600 }, yTitle(Q)));
     if (tech(Q.metric)) svg.append(monoText({ x: 0, y: 36 }, tech(Q.metric)));
     svg.append(s('line', { x1: m.l, x2: W - m.r, y1: Y(0), y2: Y(0), stroke: line, 'stroke-width': 1.5 }));
     svg.append(monoText({ x: m.l - 8, y: Y(0) + 4, 'text-anchor': 'end' }, '0'));
@@ -269,8 +308,8 @@
       lanes.forEach((lane, li) => {
         const cx = x0 + band * 0.08 + laneW * (li + 0.5);
         const half = Math.min(laneW * 0.36, 34);
-        // lower-pathology groups are circles, higher are triangles; when split by a confounder, the shape shows the split
-        const shape = g.parts ? li % 3 : (t < 0.5 ? 0 : 1);
+        // every group is a circle (position and colour separate the groups); only a confounder split uses other shapes, and its legend says so
+        const shape = g.parts ? li % 3 : 0;
         if (lane.n > 0) svg.append(s('rect', { x: cx - half - 4, width: 2 * half + 8, y: Y(lane.q3), height: Math.max(1, Y(lane.q1) - Y(lane.q3)), fill: cream, 'fill-opacity': 0.08, rx: 4 }));
         lane.rows.forEach((row, i) => {
           const jitter = ((i * 0.61803398875) % 1) * 2 - 1;
@@ -285,20 +324,32 @@
         if (lane.n > 0) svg.append(s('line', { x1: cx - half - 6, x2: cx + half + 6, y1: Y(lane.median), y2: Y(lane.median), stroke: cream, 'stroke-width': 3, 'stroke-linecap': 'round' }));
       });
       svg.append(monoText({ x: x0 + band / 2, y: H - m.b + 22, 'text-anchor': 'middle', fill: cream }, g.name));
+      // what each band means sits directly under its name, in the muted colour
+      const sub = subs && isText(notes[g.name]) && notes[g.name].length * 7 <= band ? notes[g.name] : '';
+      if (sub) svg.append(s('text', { x: x0 + band / 2, y: H - m.b + 39, 'text-anchor': 'middle', fill: muted, 'font-size': 13 }, sub));
       // the donor count per group, where there is room for it (it is always in the table under For the curious)
-      if (band >= 56) svg.append(monoText({ x: x0 + band / 2, y: H - m.b + 40, 'text-anchor': 'middle' }, fill(lab.nLabel, { n: g.n }) || String(g.n)));
+      if (band >= 56) svg.append(monoText({ x: x0 + band / 2, y: H - m.b + (sub || subs ? 58 : 40), 'text-anchor': 'middle' }, fill(lab.nLabel, { n: g.n }) || String(g.n)));
     });
     const by = H - 10;
     if (ends.length === 2) {
       svg.append(s('text', { x: m.l, y: by - 20, fill: cream, 'font-size': 15, 'font-weight': 600 }, '← ' + ends[0]));
       svg.append(s('text', { x: W - m.r, y: by - 20, fill: cream, 'font-size': 15, 'font-weight': 600, 'text-anchor': 'end' }, ends[1] + ' →'));
-      svg.append(monoText({ x: m.l + (W - m.l - m.r) / 2, y: by, 'text-anchor': 'middle' }, [label(Q.grouping), tech(Q.grouping)].filter(Boolean).join(' · ')));
+      svg.append(monoText({ x: m.l + (W - m.l - m.r) / 2, y: by, 'text-anchor': 'middle' }, [axisTitle(Q), tech(Q.grouping)].filter(Boolean).join(' · ')));
     } else {
-      svg.append(s('text', { x: m.l + (W - m.l - m.r) / 2, y: by - 18, 'text-anchor': 'middle', fill: cream, 'font-size': 15, 'font-weight': 600 }, label(Q.grouping)));
+      svg.append(s('text', { x: m.l + (W - m.l - m.r) / 2, y: by - 18, 'text-anchor': 'middle', fill: cream, 'font-size': 15, 'font-weight': 600 }, axisTitle(Q)));
       if (tech(Q.grouping)) svg.append(monoText({ x: m.l + (W - m.l - m.r) / 2, y: by, 'text-anchor': 'middle' }, tech(Q.grouping)));
     }
     return svg;
   }
+
+  // The axis title and what each band means come from the grouping in the data file.
+  const axisTitle = (Q) => (isText(Q.grouping.axisTitle) ? Q.grouping.axisTitle : label(Q.grouping));
+  function groupingNote(Q) {
+    const g = Q.grouping, notes = g.bandNotes || {};
+    const names = Q.groups.map((x) => x.name).filter((n) => isText(notes[n]));
+    return names.length ? h('p', { class: 'soft bandnote' }, names.map((n, i) => [i ? ' ' : '', h('strong', { text: n + ': ' }), notes[n] + '.'])) : null;
+  }
+  const groupingExplainer = (Q) => (isText(Q.grouping.explainer) ? h('p', { class: 'soft' }, Q.grouping.explainer) : null);
 
   function strataLegend(Q) {
     if (!Q.conf) return null;
@@ -387,7 +438,7 @@
     // the wordmark, with its coral A
     g.font = `400 40px ${titleFont}`;
     let x = pad;
-    for (const ch of String(data.meta.title || '').toUpperCase()) { g.fillStyle = ch === 'A' ? coral : cream; g.fillText(ch, x, y + 36); x += g.measureText(ch).width; }
+    for (const ch of String(data.meta.title || '').toUpperCase()) { g.fillStyle = cream; g.fillText(ch, x, y + 36); x += g.measureText(ch).width; }
     y += 70;
     if (withStats && isText(lab.snapshotTitle)) { g.fillStyle = muted; g.font = `400 13px ${mono}`; g.fillText(lab.snapshotTitle.toUpperCase(), pad, y); y += 30; }
     g.fillStyle = cream; g.font = `600 24px ${sans}`;
@@ -434,12 +485,6 @@
         goTo ? h('a', { class: 'go', href: goTo.href, 'aria-label': goTo.label }, h('span', { 'aria-hidden': 'true', text: '→' })) : null));
   }
   const panel = (tint, cls, kids) => h('div', { class: 'panel' + (cls ? ' ' + cls : ''), style: tint ? `--tint:${tint}` : null }, kids);
-  function ringSvg(cls, handles) {
-    const svg = s('svg', { class: 'ring ' + (cls || ''), viewBox: '0 0 100 100', 'aria-hidden': 'true', focusable: 'false' });
-    svg.append(s('circle', { cx: 50, cy: 50, r: 49.5 }));
-    [0, 1].slice(0, handles || 0).forEach((k) => { const a = k ? 2.4 : -0.6; svg.append(s('rect', { x: 50 + 49.5 * Math.cos(a) - 1.6, y: 50 + 49.5 * Math.sin(a) - 1.6, width: 3.2, height: 3.2 })); });
-    return svg;
-  }
   // tile row: alternating glow down and glow up
   const tileClass = (i) => 'tile glow' + (i % 2 ? ' glow--up' : '');
   // orbs: a radio group with arrow-key movement. Shows four, and a More chip for the rest.
@@ -485,18 +530,45 @@
     return h('details', { class: 'curious' }, h('summary', { text: lab.curiousLabel || '' }),
       h('div', { class: 'inner' },
         para(lab.dotNote, 'soft'),
+        isText(Q.grouping.drawerLine) && h('p', { class: 'soft' }, Q.grouping.drawerLine),
+        cohensLine(Q),
         isText(c.pValue) && h('p', {}, monoLabel(lab.pValueLabel), ' ', c.pValue),
         paras(c.notes, 'soft'),
         isText(lab.statsHeading) && monoLabel(lab.statsHeading, 'p'),
         statsTable(Q)));
   }
+  // Headline: the plain difference between the two end groups' medians, with the donor numbers beside it.
+  // Shown only when both end groups have enough donors; otherwise the dots stand alone.
+  const minDonors = () => (isNum((data.lab || {}).minDonorsPerGroup) ? data.lab.minDonorsPerGroup : 5);
+  const enoughDonors = (Q) => !!(Q.first && Q.last && Q.first !== Q.last && Q.first.n >= minDonors() && Q.last.n >= minDonors());
+  // "about 1.4 times higher", "about the same" (0.9 to 1.1), "about 30% lower"
+  function foldWords(r) {
+    const w = (data.lab || {}).foldWords || {};
+    if (!isNum(r)) return '';
+    if (r >= 0.9 && r <= 1.1) return w.same || '';
+    if (r > 1.1) return fill(w.higher, { foldTimes: num(Math.round(r * 10) / 10, 1) });
+    return fill(w.lower, { foldPct: String(Math.max(1, Math.round((1 - r) * 100))) });
+  }
   function effectCard(Q) {
     const lab = data.lab || {};
+    const tint = Q.trend === 'down' ? css('--peri', '#8F92E6') : css('--coral', '#F28B74');
+    const vars = questionVars(Q);
+    const words = (card) => { const n = card.querySelector('.num'); if (n) n.classList.add('words'); return card; };
+    if (!enoughDonors(Q)) return words(statCard(tint, fill(lab.effectLabel, vars), lab.tooFewLabel || '', '', fill(lab.tooFewNote, Object.assign({ minDonors: String(minDonors()) }, vars))));
+    if (!isNum(Q.fold)) return words(statCard(tint, fill(lab.effectLabel, vars), lab.noRatioLabel || '', '', fill(lab.noRatioNote, vars)));
+    return words(statCard(tint, fill(lab.effectLabel, vars), foldWords(Q.fold), '', fill(lab.effectNote, vars)));
+  }
+  function cohensLine(Q) {
+    const lab = data.lab || {};
     const words = lab.effectWords || {};
-    const d = Q.d;
+    if (!enoughDonors(Q)) return h('p', { class: 'soft' }, fill(lab.tooFewNote, Object.assign({ minDonors: String(minDonors()) }, questionVars(Q))));
+    const d = Q.d, mw = Q.mw;
     const size = !isNum(d) ? '' : Math.abs(d) < 0.2 ? words.none : Math.abs(d) < 0.5 ? words.small : Math.abs(d) < 0.8 ? words.moderate : words.large;
-    const note = [size, fill(lab.effectNote, questionVars(Q))].filter(isText).join('. ');
-    return statCard(Q.trend === 'down' ? css('--peri', '#8F92E6') : css('--coral', '#F28B74'), lab.effectLabel, isNum(d) ? num(d, 1) : '–', lab.effectUnit, note);
+    const pTxt = mw ? (mw.p < 0.001 ? '< 0.001' : num(mw.p, 3)) : '';
+    return h('div', {},
+      isNum(d) && h('p', {}, monoLabel(lab.dLabel), ' ', num(d, 2), ' ', isText(lab.effectUnit) ? lab.effectUnit : '', isText(size) ? '. ' + size + '. ' : '', fill(lab.dNote, questionVars(Q))),
+      mw && h('p', {}, monoLabel(lab.uLabel), ' ', num(mw.u, 1), '. ', monoLabel(lab.uPLabel), ' ', pTxt, '. ', fill(lab.uNote, questionVars(Q))),
+      h('p', {}, monoLabel(lab.sizesLabel), ' ', fill(lab.sizesNote, questionVars(Q))));
   }
 
   function chartBlock(Q, opts) {
@@ -510,12 +582,26 @@
       let lastW = 0;
       new ResizeObserver(() => { const w = holder.clientWidth; if (holder.isConnected && w && Math.abs(w - lastW) > 8) { lastW = w; paint(); } }).observe(holder);
     }
-    // dots arrive once, staggered, when the chart scrolls into view
+    // Dots are visible by default. The fade-in is an enhancement: it only hides them (class "pre") while the chart waits below the fold,
+    // and several independent triggers (observer, timer, scroll) remove that, so a failed reveal can never hide the data.
     const dots = () => list(Q.groups).reduce((a, g) => a + g.n, 0);
-    const reveal = () => { holder.classList.add('in'); setTimeout(() => holder.classList.add('done'), still() ? 220 : 420 + dots() * 8); };
-    if ('IntersectionObserver' in window) {
+    let revealed = false;
+    const inView = () => { const r = holder.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < (window.innerHeight || 800) * 0.92; };
+    const reveal = () => {
+      if (revealed) return;
+      revealed = true;
+      holder.classList.add('in');
+      holder.classList.remove('pre');
+      setTimeout(() => holder.classList.add('done'), still() ? 220 : 420 + dots() * 8);
+      window.removeEventListener('scroll', check);
+    };
+    const check = () => { if (holder.isConnected && inView()) reveal(); };
+    if (!still() && 'IntersectionObserver' in window) {
+      holder.classList.add('pre');
       const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); reveal(); } }, { threshold: 0.25 });
-      requestAnimationFrame(() => io.observe(holder));
+      requestAnimationFrame(() => { io.observe(holder); check(); });
+      window.addEventListener('scroll', check, { passive: true });
+      setTimeout(check, 1200);
     } else reveal();
     const vars = Object.assign(questionVars(Q), o.vars || {});
     return h('div', { class: 'stack' },
@@ -524,8 +610,10 @@
         h('figure', { class: 'plot' },
           h('figcaption', { class: 'callout' }, questionText(Q)),
           Q.q.filter && para(Q.q.filter.note, 'soft'),
+          groupingExplainer(Q),
           strataLegend(Q),
           holder,
+          groupingNote(Q),
           explainBlock(o.explain, vars),
           h('div', { class: 'links' },
             isText(lab.exportLabel) && link(lab.exportLabel, async () => { try { saveBlob(await composeCard(Q, false), fileStem(Q) + '.png'); } catch (e) { /* the picture could not be made on this device */ } }, { 'data-k': 'export' })))),
@@ -588,8 +676,9 @@
     return [h('button', { type: 'button', class: 'pill', disabled: true, 'aria-describedby': isText(pendingNote) ? id : null, text }), isText(pendingNote) && h('p', { id, class: 'soft', text: pendingNote })];
   }
 
-  /* ---------- site-started scrolling: one function, 1100ms, easeInOutCubic. The reader's own scroll is never touched. ---------- */
+  /* ---------- site-started scrolling: one function, 1600ms, easeInOutCubic. The reader's own scroll is never touched. ---------- */
 
+  const SCROLL_MS = 1600;
   let scrollAnim = 0;
   const easeInOutCubic = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
   function cancelScroll() { if (scrollAnim) { cancelAnimationFrame(scrollAnim); scrollAnim = 0; document.documentElement.classList.remove('no-snap'); } }
@@ -602,7 +691,7 @@
     document.documentElement.classList.add('no-snap');   // snapping would fight the animation; it comes back at the end
     const t0 = performance.now();
     const stepFn = (now) => {
-      const t = Math.min(1, (now - t0) / 1100);
+      const t = Math.min(1, (now - t0) / SCROLL_MS);
       root.scrollTop = from + (to - from) * easeInOutCubic(t);
       if (t < 1) scrollAnim = requestAnimationFrame(stepFn);
       else { scrollAnim = 0; document.documentElement.classList.remove('no-snap'); if (done) done(); }
@@ -650,23 +739,212 @@
   const nextPill = (def, text, attrs) => (isText(text) && nextId(def) ? pill(text, () => go(nextId(def)), attrs) : null);
   const head = (n, def, title, lead) => [badge(n, def.name), h('h2', { class: 'sech' }, fillNodes(title)), para(lead, 'lead')];
 
-  /* 001 · the title screen: the title, one sentence, one button, one glow. Nothing else. */
+  /* 001 · the title screen: UNRAVEL, one sentence, one button. The word is fitted to the width; the thread leaves its last letter. */
   const ROTATE = [-4, 3, -2, 4, -3, 2, -4];
   function secTitle(def) {
     const hero = data.hero || {};
     const word = String(data.meta.title || '').toUpperCase();
-    const letters = [...word].map((ch, i) => h('span', { class: 'l' + (ch === 'A' ? ' a' : ''), 'aria-hidden': 'true', style: `--i:${i};--r:${ROTATE[i % ROTATE.length]}deg;--dy:${i % 2 ? 0.04 : 0}em`, text: ch }));
-    const thread = s('svg', { class: 'thread', viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': 'true', focusable: 'false' });
-    thread.append(s('path', { d: 'M2 1 C 40 3, 92 8, 80 30 S 28 70, 62 100' }));
+    const letters = [...word].map((ch, i) => h('span', { class: 'l', 'aria-hidden': 'true', style: `--i:${i};--r:${ROTATE[i % ROTATE.length]}deg;--dy:${i % 2 ? 0.04 : 0}em`, text: ch }));
+    // a zero-size marker sits on the last letter's baseline, so the browser tells us where the baseline is
+    letters[letters.length - 1].append(h('i', { class: 'bl', 'aria-hidden': 'true' }));
+    const title = h('h1', { class: 'title', 'aria-label': data.meta.title || '', tabindex: '-1' }, letters);
+    const svg = s('svg', { class: 'hthread', 'aria-hidden': 'true', focusable: 'false' });
+    const shape = s('path', {});
+    svg.append(shape);
+    // Start goes to the poll (the next section if there is no poll)
+    const start = pill(hero.cta, () => go($('poll') ? 'poll' : nextId(def)));
     const sec = h('section', { class: 'sec titlescreen', id: def.id, 'data-id': def.id, 'aria-label': def.name, 'data-tint': def.tint || 'coral', 'data-glow-x': isNum(def.glowX) ? def.glowX : 50, 'data-glow-y': isNum(def.glowY) ? def.glowY : 100 },
       h('div', { class: 'hero-glow', 'aria-hidden': 'true' }),
-      ringSvg('r1 spin', 2), ringSvg('r2 spin', 1),
-      h('div', { class: 'wrap' },
-        h('div', { class: 'titlewrap', style: 'position:relative' },
-          h('h1', { class: 'title', 'aria-label': data.meta.title || '', tabindex: '-1' }, letters), thread),
-        para(hero.tagline, 'tagline'),
-        h('div', { class: 'act' }, nextPill(def, hero.cta), monoLabel(hero.hint, 'div'))));
+      svg,
+      h('div', { class: 'wrap' }, title, para(hero.tagline, 'tagline'), h('div', { class: 'act' }, start)));
+    requestAnimationFrame(() => titleThread(sec, title, svg, shape));
     return sec;
+  }
+
+  // Where the last letter's foot ends and how thick it is, read from the font itself (em units, relative to the text origin and baseline).
+  let footCache = null;
+  function footOfL(ch) {
+    const ready = !document.fonts || document.fonts.check('200px "Bagel Fat One"');
+    if (footCache && footCache.ch === ch && footCache.ready) return footCache;
+    const R = 200, cv = document.createElement('canvas');
+    cv.width = 420; cv.height = 420;
+    const g = cv.getContext('2d', { willReadFrequently: true });
+    g.font = `${R}px "Bagel Fat One", "Lilita One", sans-serif`;
+    g.textBaseline = 'alphabetic';
+    const mt = g.measureText(ch);
+    g.fillText(ch, 40, 300);
+    const px = g.getImageData(0, 0, 420, 420).data;
+    const ink = (x, y) => px[(y * 420 + x) * 4 + 3] > 128;
+    let xr = 0;
+    for (let x = 419; x >= 0 && !xr; x -= 1) for (let y = 0; y < 420; y += 1) if (ink(x, y)) { xr = x; break; }
+    const col = Math.round(xr - 0.07 * R);
+    let yt = -1, yb = -1;
+    for (let y = 0; y < 420; y += 1) if (ink(col, y)) { if (yt < 0) yt = y; yb = y; }
+    footCache = {
+      ch, ready, endX: (xr + 1 - 40) / R, top: (yt - 300) / R, bottom: (yb + 1 - 300) / R,
+      asc: (mt.fontBoundingBoxAscent || 0.95 * R) / R, desc: (mt.fontBoundingBoxDescent || 0.25 * R) / R,
+    };
+    return footCache;
+  }
+
+  /* The thread. A centre line through loose waypoints (one loop, then two or three wide curves across the lower half, behind the tagline,
+     out through the bottom edge), turned into a filled shape: as thick as the L's foot where it starts, 2px from 160px on.
+     The waypoints sway a few pixels on a 9 to 12 second loop and lean toward the pointer. Reduced motion: drawn once, still. */
+  function titleThread(sec, title, svg, shape) {
+    const lastL = title.lastElementChild;
+    if (!lastL) return;
+    let geo = null, drawn = still() ? 1 : 0, t0 = 0, raf = 0, lean = { x: 0, y: 0 }, aim = { x: 0, y: 0 };
+
+    function fit() {
+      const vw = document.documentElement.clientWidth, vh = window.innerHeight;
+      title.style.fontSize = '100px';
+      const w100 = title.offsetWidth || 1;
+      title.style.fontSize = Math.max(24, Math.min(100 * 0.92 * vw / w100, 0.46 * vh / 0.85)) + 'px';
+    }
+    const tagline = sec.querySelector('.tagline'), pillEl = sec.querySelector('.pill');
+    function measure() {
+      const fs = parseFloat(getComputedStyle(title).fontSize);
+      const f = footOfL(lastL.textContent);
+      const sr = sec.getBoundingClientRect(), tr = title.getBoundingClientRect();
+      const ox = tr.left - sr.left, oy = tr.top - sr.top;                       // the title's own box (it is never rotated)
+      const L = { x: lastL.offsetLeft, y: lastL.offsetTop, w: lastL.offsetWidth, h: lastL.offsetHeight };
+      const mk = lastL.querySelector('.bl');
+      const base = mk ? mk.offsetTop - L.y : (L.h - (f.asc + f.desc) * fs) / 2 + f.asc * fs;   // baseline inside the letter's box, as the browser lays it out
+      const r = parseFloat(getComputedStyle(lastL).getPropertyValue('--r')) * Math.PI / 180;
+      const dy = (parseFloat(getComputedStyle(lastL).getPropertyValue('--dy')) || 0) * fs;
+      const place = (lx, ly) => {                                                // a point in the letter's box -> section coordinates, after its tilt
+        const cx = lx - L.w / 2, cy = ly - L.h / 2;
+        return { x: ox + L.x + L.w / 2 + cx * Math.cos(r) - cy * Math.sin(r), y: oy + L.y + L.h / 2 + cx * Math.sin(r) + cy * Math.cos(r) + dy };
+      };
+      const end = place(f.endX * fs, base + ((f.top + f.bottom) / 2) * fs);   // the foot's right end, at mid-height of the foot
+      const mid = end;
+      // the text block the thread must keep clear of: the tagline's text and the Start pill, in section coordinates
+      const rects = [];
+      if (tagline) { const rg = document.createRange(); rg.selectNodeContents(tagline); rects.push(...rg.getClientRects()); }
+      if (pillEl) rects.push(pillEl.getBoundingClientRect());
+      const box = rects.length ? { l: Math.min(...rects.map((q) => q.left)) - sr.left, r: Math.max(...rects.map((q) => q.right)) - sr.left, t: Math.min(...rects.map((q) => q.top)) - sr.top, b: Math.max(...rects.map((q) => q.bottom)) - sr.top } : { l: sr.width / 2, r: sr.width / 2, t: sr.height / 2, b: sr.height / 2 };
+      return { W: sr.width, H: sr.height, E: end, ang: r, fs, box };
+    }
+    /* The route, as guide points. Every bend is an arc or a smooth join of arcs; the radii never go below minR
+       (40px on desktop, 24px on a phone). Each point has a weight: 0 stays put, 1 sways the full amount. */
+    function guides(gm) {
+      const { W, H, E, ang, box } = gm;
+      const minR = W < 600 ? 24 : 40;
+      const Rt = 1.5 * minR;                            // the second quarter-turn, beside the text block
+      const R = 1.62 * minR;                            // the loop (its tightest part comes out at about 0.7 R)
+      const pad = 44;                                   // 24px of clear space is required; the rest covers the sway and the lean
+      const bx = { l: box.l - pad, r: box.r + pad, t: box.t - pad, b: box.b + pad };
+      const deg = Math.PI / 180, a0 = ang;
+      const pts = [];
+      const add = (x, y, w) => pts.push({ x, y, w: w || 0 });
+      // 1. out of the foot along the way it points, then a quarter-turn down (centre below the start)
+      const edge = W - 12;
+      const Rq = 1.3 * minR;                            // the first quarter-turn; the curve through the guide points cuts corners by about 10%, so this is drawn a little wider
+      // the first point sits inside the foot, about 12px in from its end (a little deeper where the page is too narrow for the first bend)
+      const inset = Math.min(40, Math.max(12, E.x + Rq - edge));
+      const S = { x: E.x - inset * Math.cos(ang), y: E.y - inset * Math.sin(ang) };
+      const al = -90 + a0 / deg, c1 = { x: S.x - Rq * Math.cos(al * deg), y: S.y - Rq * Math.sin(al * deg) };   // a circle that passes through the start, heading the way the foot points
+      for (let a = al; a < -0.1; a += 30) add(c1.x + Rq * Math.cos(a * deg), c1.y + Rq * Math.sin(a * deg));
+      add(c1.x + Rq, c1.y);
+      const xDown = pts[pts.length - 1].x;
+      // 2. down the right-hand side, clear of the text, then a quarter-turn west
+      const yTop = bx.b + 14;                           // the loop's top: below the text block
+      const yTurn = Math.max(pts[pts.length - 1].y + 24, yTop - Rt);
+      add(xDown, (pts[pts.length - 1].y + yTurn) / 2, 0);
+      for (let a = 0; a <= 90.1; a += 30) add(xDown - Rt + Rt * Math.cos(a * deg), yTurn + Rt * Math.sin(a * deg), 0.2);
+      const yRun = yTurn + Rt;                          // the level the thread now runs west along
+      // 3. west to the loop, which sits to the right of the text block where there is room
+      const cx = Math.max(R + 12, Math.min(xDown - Rt - 30 - R, bx.r + R + 28));
+      add((xDown - Rt + cx) / 2, yRun, 0.4);
+      // the loop: round and open, anticlockwise, drifting down and left so the line crosses over itself once
+      const drift = { x: -0.85 * R, y: 0.55 * R };
+      const cy = yRun + R, turn = 410;
+      for (let k = 0; k <= turn; k += 30) {
+        const a = (-90 - k) * deg, f = k / 360;
+        add(cx + drift.x * f + R * Math.cos(a), cy + drift.y * f + R * Math.sin(a), 0.7);
+      }
+      // 4. wander on, then out through the bottom edge
+      const e = pts[pts.length - 1];
+      const low = (y) => Math.max(y, bx.b + 30);
+      if (W < 600) {
+        // a phone has little height left: one wide sweep down and out through the bottom edge
+        const p1 = { x: Math.max(30, e.x - 1.2 * R), y: e.y + 1.0 * R };
+        const p2 = { x: Math.max(24, p1.x - 0.7 * R), y: p1.y + 1.9 * R };
+        add(p1.x, p1.y, 1); add(p2.x, p2.y, 0.8);
+        add(Math.max(16, p2.x - 0.3 * R), Math.max(H + 170, p2.y + 2 * R), 0.2);
+      } else {
+        add(e.x - 1.6 * R, low(Math.min(e.y + 0.7 * R, H - 0.9 * R)), 1);
+        add(Math.max(W * 0.36, 40), low(Math.min(H * 0.93, e.y + 1.2 * R)), 1);
+        add(Math.max(W * 0.30, 30), H + 170, 0.3);
+      }
+      return pts;
+    }
+    // sway the guide points, then rebuild ONE smooth curve through them (cubic segments whose handles are mirrored at every join)
+    function build(time, lx, ly) {
+      const g = guides(geo);
+      const p = g.map((q, i) => {
+        const ph = i * 1.7, per = 9 + (i % 4);          // 9 to 12 second loops
+        const sw = still() ? 0 : 4 * q.w;
+        return { x: q.x + sw * Math.sin(time / per * 2 * Math.PI + ph) + (lx || 0) * q.w, y: q.y + sw * Math.cos(time / (per + 1.5) * 2 * Math.PI + ph * 1.3) + (ly || 0) * q.w };
+      });
+      const n = p.length, dist = (a, b) => Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      const dir = p.map((q, i) => {                      // the direction at each point: the bisector of its two neighbours
+        if (i === 0) return { x: Math.cos(geo.ang), y: Math.sin(geo.ang) };   // leave along the foot's own direction
+        if (i === n - 1) { const u = { x: q.x - p[i - 1].x, y: q.y - p[i - 1].y }, m = Math.hypot(u.x, u.y) || 1; return { x: u.x / m, y: u.y / m }; }
+        const a = { x: (q.x - p[i - 1].x) / dist(p[i - 1], q), y: (q.y - p[i - 1].y) / dist(p[i - 1], q) };
+        const b = { x: (p[i + 1].x - q.x) / dist(q, p[i + 1]), y: (p[i + 1].y - q.y) / dist(q, p[i + 1]) };
+        const u = { x: a.x + b.x, y: a.y + b.y }, m = Math.hypot(u.x, u.y) || 1;
+        return { x: u.x / m, y: u.y / m };
+      });
+      let d = `M${p[0].x.toFixed(2)} ${p[0].y.toFixed(2)}`;
+      for (let i = 0; i < n - 1; i += 1) {
+        const k = dist(p[i], p[i + 1]) / 3;
+        d += `C${(p[i].x + dir[i].x * k).toFixed(2)} ${(p[i].y + dir[i].y * k).toFixed(2)} ${(p[i + 1].x - dir[i + 1].x * k).toFixed(2)} ${(p[i + 1].y - dir[i + 1].y * k).toFixed(2)} ${p[i + 1].x.toFixed(2)} ${p[i + 1].y.toFixed(2)}`;
+      }
+      return d;
+    }
+    svg._build = build;                                   // kept so the curve can be sampled and checked
+    function paint(time) {
+      if (!geo) return;
+      shape.setAttribute('d', build(time, lean.x, lean.y));
+      // draw-in: reveal the line along its length; once drawn, no dash at all (so the end cap is never clipped)
+      if (drawn >= 1) { shape.removeAttribute('stroke-dasharray'); shape.removeAttribute('stroke-dashoffset'); return; }
+      const len = shape.getTotalLength();
+      shape.setAttribute('stroke-dasharray', `${len} ${len}`);
+      shape.setAttribute('stroke-dashoffset', String(len * (1 - drawn)));
+    }
+    function layout() {
+      fit();
+      geo = measure();
+      svg.setAttribute('width', geo.W); svg.setAttribute('height', geo.H + 170);
+      svg.setAttribute('viewBox', `0 0 ${geo.W} ${geo.H + 170}`);
+      paint(performance.now() / 1000);
+    }
+    // keep going while the title screen is on show
+    let visible = true;
+    const loop = (now) => {
+      raf = 0;
+      if (!sec.isConnected) return;
+      if (drawn < 1) { drawn = Math.min(1, (now - t0) / 1400); drawn = 1 - Math.pow(1 - drawn, 3); }
+      lean.x += (aim.x - lean.x) * 0.04; lean.y += (aim.y - lean.y) * 0.04;
+      paint(now / 1000);
+      if (visible && !still()) raf = requestAnimationFrame(loop);
+    };
+    const kick = () => { if (!raf) raf = requestAnimationFrame(loop); };
+
+    layout();
+    if (document.fonts) { document.fonts.load('200px "Bagel Fat One"').then(() => layout()); document.fonts.ready.then(() => layout()); }
+    window.addEventListener('resize', () => { layout(); });
+    window.addEventListener('load', () => setTimeout(layout, 50));
+    if ('ResizeObserver' in window) { let lastBox = ''; new ResizeObserver(() => { const b = title.getBoundingClientRect(); const k = [b.left, b.top, b.width, b.height].map(Math.round).join(); if (k !== lastBox) { lastBox = k; layout(); } }).observe(sec.querySelector('.wrap')); }
+    if (still()) { drawn = 1; paint(0); return; }
+    drawn = 0;
+    // draw in once the letters have landed (last letter: 6 x 70ms + 600ms)
+    setTimeout(() => { layout(); t0 = performance.now(); kick(); }, 1100);
+    if ('IntersectionObserver' in window) new IntersectionObserver((es) => { visible = es[0].isIntersecting; if (visible) kick(); }).observe(sec);
+    if (window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches) {
+      window.addEventListener('pointermove', (e) => { const r = sec.getBoundingClientRect(); aim = { x: ((e.clientX - r.left) / r.width - 0.5) * 12, y: ((e.clientY - r.top) / Math.max(1, r.height) - 0.5) * 12 }; }, { passive: true });
+    }
   }
 
   /* 002 · where the data comes from: a 30-second film with no words in it. The captions are HTML, timed to it. */
@@ -1278,6 +1556,9 @@
       if (state.tab !== 'home' || !homeSecs.length) { document.body.classList.remove('past-title'); return; }
       const titleEl = $(homeSecs[0].id);
       document.body.classList.toggle('past-title', !!titleEl && titleEl.getBoundingClientRect().bottom < 64);
+      // the rail and the phone progress line stay hidden on the title screen; they fade in once the next section is 30% on screen
+      const nextEl = homeSecs[1] ? $(homeSecs[1].id) : null;
+      document.body.classList.toggle('rail-on', !nextEl || nextEl.getBoundingClientRect().top < window.innerHeight * 0.7);
       const { idx, frac } = sectionAtMid();
       const p = homeSecs.length > 1 ? Math.min(1, (idx + frac) / (homeSecs.length - 1)) : 1;
       $('rail').style.setProperty('--p', p);

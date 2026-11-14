@@ -24,7 +24,7 @@ The other pages: `#prize`, `#ucas`, `#teachers`.
 
 **Look (Build Spec v5).** Dark only. Eight colour tokens in `assets/app.css` (`--bg`, `--card`, `--cream`, `--muted`, `--coral`, `--peri`, `--rose`, `--line`), plus `--lilac` and `--sand` for the fifth and sixth cell types. Colour arrives as glow that fades into black, never as a flat block or a border. Three faces, all self-hosted: Bagel Fat One (title, section titles, big numbers), Plus Jakarta Sans (body), DM Mono (labels). Seven components: stat card, orb, panel, chip, pill button, tile row, dotted ring.
 
-Every chart is one dot per donor (periwinkle circles for less pathology, coral triangles for more), with the median and interquartile box and a zero-based axis. Directly under each chart are three lines from the data file: what you are looking at, what it shows, why it matters (`explain.look`, `explain.shows`, `explain.matters`). Its effect size (Cohen's d, first group against last) sits beside it in a stat card. Method notes and p-values live only in the closed "For the curious" drawer, which is the only fold on the site.
+Every chart is one dot per donor (a circle for every donor, coloured from periwinkle to coral along the groups), with the median and interquartile box and a zero-based axis. Directly under each chart are three lines from the data file: what you are looking at, what it shows, why it matters (`explain.look`, `explain.shows`, `explain.matters`). Beside it, a card says in plain words how the last group's median compares with the first's ("about 1.4 times higher"), once both groups have at least 5 donors. Cohen's d, the Mann–Whitney U, p-values, group sizes and method notes live only in the closed "For the curious" drawer, which is the only fold on the site.
 
 ## Everything is in one file
 
@@ -72,7 +72,7 @@ Runs the 18 v5 acceptance checks except Lighthouse at 390, 820 and 1440 px (need
 - [ ] `poll.items[].benchmark`: check each percentage against the results table in Hassan et al. (2026); then tidy `poll.benchmarkSource`
 - [ ] v5: download the film to `assets/video/data-journey.mp4`, run `tools/prepare-video.sh`, check caption timings
 - [ ] v5: `meta.cellsTotal`: the cell count for the MTG from the paper (Allen pages give 1.4 million and 3.4 million)
-- [ ] v5: `hero.tagline` (or approve the default); `hero.hint` (time someone doing the journey: "8 MINUTES" is a guess)
+- [ ] v5: `hero.tagline` (or approve the default)
 - [ ] v5: `explain.look/shows/matters` for each case study and `explore.explain.matters`, from the real results; `curious.pValue` and notes
 - [ ] v5: `video.transcript` (four plain sentences); fill `glossary`; fix the `writing:` lines the checker prints
 - [ ] v5: look at the title on a phone. If Bagel Fat One feels too childish, switch to Lilita One (the only change is the font file and the first `@font-face` in `assets/app.css`)
