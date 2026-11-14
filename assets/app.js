@@ -1590,7 +1590,7 @@
 
   /* ---------- Segmented: a row of equal segments, never a dropdown; the chosen one is filled cream ---------- */
   function segmented(o) {
-    const root = h('div', { class: 'sgm' + (o.locked ? ' locked' : '') });
+    const root = h(o.inline ? 'span' : 'div', { class: 'sgm' + (o.locked ? ' locked' : '') + (o.inline ? ' inl' : '') });
     const row = h('div', { class: 'sgmrow', role: 'radiogroup', 'aria-label': o.aria || o.label || '' });
     let value = o.value;
     const btns = o.options.map((op) => h('button', { type: 'button', class: 'sgmb', role: 'radio', 'aria-checked': String(op.id === value), tabindex: op.id === value || (value == null && op === o.options[0]) ? '0' : '-1', disabled: o.locked ? true : null, 'data-k': `${o.name || 'sg'}-${op.id}`, onclick: () => choose(op.id) }, op.label));
@@ -2211,6 +2211,68 @@
       pill: {
         label: two && !st.second ? ui.pills.second : ui.pills.discuss,
         onclick: () => { if (two && !st.second) { st.second = true; ctx.save(); showSecond(true); return; } ctx.next(); },
+      },
+    };
+  };
+
+  /* ---------- step 05: what it means, its limits, how it compares with the published study, and a short abstract to keep ---------- */
+  function labAbstract(ctx) {
+    const { cs, st } = ctx, S = ctx.S, A = cs.abstract, vars = ctx.vars(st.hyp, S);
+    const key = st.verdict || labVerdictKey(st.hyp, S.p, S.dir);
+    return [A.background, A.aim, A.result, A.conclusion[key]].map((t) => fill(t, vars)).join(' ');
+  }
+  LABSTEP[4] = function labStep5(ctx) {
+    const { cs, st, plot, strip } = ctx, ui = LUI(), L = LABK(), D = cs.discussion;
+    const S = ctx.S, vars = ctx.vars(st.hyp, S);
+    const cases = list(data.caseStudies), at = cases.findIndex((c) => c.id === cs.id), isLast = at === cases.length - 1;
+    // the finished plot stays, with pins and both arrows
+    const after = () => { plot.settle(); plot.setView(0, false); if (st.hyp) plot.hypothesis(st.hyp, false); plot.observed(true); strip.update(S, false); };
+    ctx.wantStrip = true;
+    // your conclusion: the claim, with each blank an inline Segmented choice and one line of feedback
+    const feeds = {};
+    const claim = h('p', { class: 'claim' }, list(D.claim.parts).map((part) => {
+      if (typeof part === 'string') return fillNodes(part, vars);
+      const feed = h('p', { class: 'cfeed', 'aria-live': 'polite' });
+      const show = () => { const v = st.claim[part.blank]; feed.textContent = v ? (v === part.correct ? part.right : part.wrong) : ''; feed.classList.toggle('good', v === part.correct); };
+      feeds[part.blank] = { feed, show };
+      const seg = segmented({ name: 'cl-' + part.blank, aria: part.blank, value: st.claim[part.blank], inline: true, options: part.options.map((o) => ({ id: o, label: o })), onChange: (id) => { st.claim[part.blank] = id; ctx.save(); show(); } });
+      show();
+      return seg.el;
+    }));
+    const conclusion = labBlock(ui.discussion.conclusion, [claim, Object.values(feeds).map((f) => f.feed)]);
+    // limitations: select the ones that apply; Check marks each with its reason (no score)
+    const lim = D.limits, sel = new Set(list(st.limits.sel));
+    const limEls = lim.options.map((o, i) => {
+      const reason = h('span', { class: 'limr', hidden: true }); const stat = h('span', { class: 'lims', hidden: true });
+      const btn = h('button', { type: 'button', class: 'lim', 'aria-pressed': String(sel.has(i)), 'data-k': 'lim-' + i, onclick: () => { if (st.limits.checked) return; if (sel.has(i)) sel.delete(i); else sel.add(i); btn.setAttribute('aria-pressed', String(sel.has(i))); st.limits.sel = [...sel]; ctx.save(); } },
+        h('span', { class: 'limt' }, fillNodes(o.statement, vars)), stat, reason);
+      return { btn, stat, reason, o };
+    });
+    const mark = () => limEls.forEach(({ btn, stat, reason, o }) => { stat.hidden = false; stat.textContent = o.applies ? ui.discussion.applies : ui.discussion.notApplies; reason.hidden = false; reason.replaceChildren(...fillNodes(o.reason, vars)); btn.classList.add('marked'); btn.classList.toggle('yes', o.applies); btn.disabled = true; });
+    if (st.limits.checked) mark();
+    const checkLink = link(ui.discussion.checkButton, () => { st.limits.checked = true; ctx.save(); mark(); checkLink.disabled = true; }, { 'data-k': 'limcheck' });
+    if (st.limits.checked) checkLink.disabled = true;
+    const limits = labBlock(ui.discussion.limitations, [h('div', { class: 'lims' }, limEls.map((x) => x.btn)), checkLink]);
+    // the published study
+    const published = labBlock(ui.discussion.published, [h('p', {}, fillNodes(D.published, vars)), h('p', {}, linkOut(D.publishedUrl, D.publishedUrl)), h('p', { class: 'soft' }, L.teachingNote)]);
+    // next question: opens Solo explore with the dials set for it
+    const nextQ = labBlock(ui.discussion.next, h('p', {}, link(D.next, () => { state.sandbox = Object.assign({}, D.nextPreset); state.snapshotMade = false; go('explore'); }, { 'data-k': 'nextq' })));
+    // the abstract: four sentences assembled from what the student did and the real numbers
+    const text = labAbstract(ctx);
+    const flash = (btn) => { const t = tickSvg(); btn.append(t); setTimeout(() => t.remove(), 1600); };
+    const copyBtn = link(ui.abstract.copy, () => { try { navigator.clipboard.writeText(text).then(() => flash(copyBtn), () => {}); } catch (e) { /* clipboard blocked */ } }, { 'data-k': 'abscopy' });
+    const saveBtn = link(ui.abstract.save, () => {
+      const all = list(store.get('findings')).filter((f) => f.id !== 'lab:' + cs.id);
+      all.push({ id: 'lab:' + cs.id, source: 'lab', investigation: cs.id, title: cs.plainTitle, hypothesis: st.hyp, verdict: st.verdict || labVerdictKey(st.hyp, S.p, S.dir), p: S.pText, text, savedAt: new Date().toISOString() });
+      store.set('findings', all); st.saved = true; ctx.save(); flash(saveBtn);
+    }, { 'data-k': 'abssave' });
+    const abstract = h('div', { class: 'rblock abstract' }, monoLabel(L.abstractTitle, 'p'), h('p', { class: 'abstext', 'data-k': 'abstract' }, text), h('div', { class: 'links' }, copyBtn, saveBtn), h('p', { class: 'soft' }, L.abstractNote));
+    return {
+      vis: ctx.plotPanel, after,
+      read: [conclusion, limits, published, nextQ, abstract],
+      pill: {
+        label: isLast ? ui.pills.own : ui.pills.next,
+        onclick: () => { st.finished = true; st.verdict = st.verdict || labVerdictKey(st.hyp, S.p, S.dir); ctx.save(); if (isLast) go('explore'); else labOpen(cases[at + 1].id); },
       },
     };
   };
