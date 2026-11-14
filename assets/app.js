@@ -1530,7 +1530,7 @@
     const f = (now) => { const t = Math.min(1, (now - t0) / ms); step(easeIO(t)); if (t < 1) requestAnimationFrame(f); else if (done) done(); };
     requestAnimationFrame(f);
   };
-  const buzz = () => { try { if (navigator.vibrate) navigator.vibrate(10); } catch (e) { /* not supported */ } };
+  const buzz = () => { try { if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate(10); } catch (e) { /* not supported */ } };
 
   // what is remembered about each investigation, so a refresh or a return visit resumes at the same step
   const LAB_NEW = () => ({ step: 0, max: 0, hyp: null, locked: false, methodsPick: null, methodsOk: false, check: 'none', pins: [], second: false, revealed: false, claim: {}, limits: { sel: [], checked: false }, finished: false, verdict: null, saved: false });
@@ -1591,7 +1591,7 @@
   /* ---------- Segmented: a row of equal segments, never a dropdown; the chosen one is filled cream ---------- */
   function segmented(o) {
     const root = h('div', { class: 'sgm' + (o.locked ? ' locked' : '') });
-    const row = h('div', { class: 'sgmrow', role: 'radiogroup', 'aria-label': o.label || '' });
+    const row = h('div', { class: 'sgmrow', role: 'radiogroup', 'aria-label': o.aria || o.label || '' });
     let value = o.value;
     const btns = o.options.map((op) => h('button', { type: 'button', class: 'sgmb', role: 'radio', 'aria-checked': String(op.id === value), tabindex: op.id === value || (value == null && op === o.options[0]) ? '0' : '-1', disabled: o.locked ? true : null, 'data-k': `${o.name || 'sg'}-${op.id}`, onclick: () => choose(op.id) }, op.label));
     const paint = () => btns.forEach((b, i) => { const on = o.options[i].id === value; b.setAttribute('aria-checked', String(on)); b.tabIndex = on || (value == null && i === 0) ? 0 : -1; });
@@ -1604,7 +1604,8 @@
       choose(o.options[j].id); btns[j].focus();
     });
     row.append(...btns);
-    root.append(monoLabel(o.label, 'p'), row);
+    if (o.label) root.append(monoLabel(o.label, 'p'));
+    root.append(row);
     return { el: root, get: () => value, set: (id) => { value = id; paint(); } };
   }
 
@@ -1718,7 +1719,7 @@
       const tx = (x, y, t, a) => s('text', { x, y, 'text-anchor': a || 'end', fill: muted, 'font-size': 11, 'font-family': css('--mono', 'monospace'), 'letter-spacing': 0.8 }, String(t).toUpperCase());
       frame.append(tx(M.l - 8, base0 + 4, '0'));
       ax.ticks.forEach((t) => { const y = Yv(t, vi); frame.append(line(M.l - 4, y, M.l + 5, y, 0.5, 1.5), line(M.l + 5, y, W - M.r, y, 0.08, 1), tx(M.l - 8, y + 4, num(t, 2))); });
-      frame.append(s('text', { x: 10, y: 11, fill: cream, 'font-size': 12, 'font-family': css('--mono', 'monospace'), 'letter-spacing': 0.8 }, yTitle(views[vi].Q).toUpperCase()));
+      frame.append(s('text', { x: 10, y: 11, fill: cream, 'font-size': 12, 'font-family': css('--mono', 'monospace'), 'letter-spacing': 0.8 }, (W < 520 && yTitle(views[vi].Q).length > 28 ? label(views[vi].Q.metric) : yTitle(views[vi].Q)).toUpperCase()));
       groups.forEach((g, gi) => {
         const x0 = M.l + gi * band();
         frame.append(tx(x0 + band() / 2, base0 + 22, g, 'middle'));
@@ -1995,6 +1996,38 @@
       vis: ctx.cache.intro.el, after,
       read: [labBlock(ui.intro.background, h('p', {}, glossNodes(I.background, vars))), labBlock(ui.intro.known, h('p', {}, glossNodes(I.known, vars))), labBlock(ui.intro.gap, h('p', {}, glossNodes(I.gap, vars)))],
       pill: { label: ui.pills.setAim, onclick: () => ctx.next() },
+    };
+  };
+
+  /* ---------- step 02: the aim, the null hypothesis, and the student's own hypothesis, committed before any data is seen ---------- */
+  LABSTEP[1] = function labStep2(ctx) {
+    const { cs, st } = ctx, ui = LUI(), L = LABK(), vars = ctx.vars(null);
+    ctx.plot.empty(); ctx.plotPanel.dataset.mode = 'empty';
+    const hypLine = h('p', { class: 'hypline' });
+    const nullLine = h('p', { class: 'soft' });
+    const warn = h('p', { class: 'lockwarn', role: 'alert', hidden: true, text: L.lockWarning });
+    const refresh = () => {
+      hypLine.replaceChildren(...(st.hyp ? fillNodes(cs.aims.h1[st.hyp], vars) : []));
+      nullLine.textContent = st.hyp === 'same' ? L.predictingNull : '';
+      if (ctx.pillEl) ctx.pillEl.classList.toggle('dim', !st.hyp && !st.locked);
+    };
+    const seg = segmented({
+      name: 'hyp', aria: cs.aims.question, value: st.hyp, locked: st.locked,
+      options: [{ id: 'up', label: ui.aims.up }, { id: 'same', label: ui.aims.same }, { id: 'down', label: ui.aims.down }],
+      onChange: (k) => { st.hyp = k; ctx.save(); warn.hidden = true; refresh(); ctx.plot.hypothesis(k === 'same' ? 'same' : k, true); },
+    });
+    const after = () => { refresh(); if (st.hyp) ctx.plot.hypothesis(st.hyp, false); };
+    return {
+      vis: ctx.plotPanel, after,
+      read: [
+        labBlock(ui.aims.aim, h('p', {}, fillNodes(cs.aims.aim, vars))),
+        labBlock(ui.aims.h0, [h('p', {}, fillNodes(cs.aims.h0, vars)), h('p', { class: 'soft' }, L.h0Explainer)]),
+        labBlock(ui.aims.h1, [h('p', {}, fillNodes(cs.aims.question, vars)), seg.el, hypLine, nullLine, warn, st.locked ? h('p', { class: 'soft' }, L.lockedNote) : null]),
+      ],
+      pill: {
+        label: ui.pills.lock, dim: !st.hyp && !st.locked,
+        onclick: () => { if (!st.hyp) { warn.hidden = false; return; } st.locked = true; ctx.next(); },
+      },
     };
   };
 

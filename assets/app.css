@@ -248,6 +248,9 @@ button.chip:hover, a.chip:hover { color: var(--bg); background: var(--cream); }
   .rbody > .readouts { max-width: none; }
   .dcard { padding: 6px 12px; min-height: 40px; }
 }
+.vplot[data-mode="empty"] .dcard { display: none; }
+.lockwarn { font-family: var(--mono); font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--cream); border-left: 3px solid var(--cream); padding-left: 10px; }
+.hypline { color: var(--cream); }
 svg.vdiagram { width: 100%; height: 100%; display: block; }
 .rblock { display: flex; flex-direction: column; gap: 6px; }
 .rblock .label { color: var(--muted); }
