@@ -84,6 +84,8 @@ BEFORE = json.loads(json.dumps(d))
 DATA_KEYS = {"meta", "donors", "groupings", "cellTypes", "metrics", "series", "confounders"}
 old = {(s["metric"], s["cellType"]): s["values"] for s in d["series"]}
 oldd = d["donors"]
+for x in oldd:   # the placeholder donors predate the bands: derive theirs from the stage, for the old-vs-new comparison only
+    x.setdefault("braakBand", next((n for n, st in BANDS if x.get("braak") in st), None))
 cells_total = sum(r[0] for r in rows.values())
 files = pd.read_csv(f"{RAW}/manifest.csv")
 d["donors"], d["series"] = donors, series
