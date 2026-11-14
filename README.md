@@ -14,7 +14,7 @@ The home page is one continuous, dark page: a title screen, the poll, four scree
 | 002 | `#poll` | `poll.heading`, then the six statements one at a time (an answer moves on after 400ms), a "See how I did" pill, then the score with a plain reason for each (`poll.items[].why`) |
 | 003 | `#pivot` | What dementia is: four full-height screens from `insights[]` (headline, two-line body, one hand-drawn graphic, one Next pill), a thread down the left that draws on with each Next, and a knot to unravel on three of them. The id stays `#pivot` so old links work |
 | 004 | `#video` | Where the data comes from: a five-step drawn explainer (`dataSteps[]`) on the left two-thirds, a decorative looping film on the right third (below on a phone) |
-| 005 | `#lab` | The guided flow: pick a simulation (four tiles and More), then predict, observe, stress-test, takeaway |
+| 005 | `#lab` | Three investigations (sst, microglia, layers), each a five-step study: introduction, aims, methods, results, discussion. The student commits to a hypothesis before seeing data, the verdict follows from the test, and a short abstract is assembled at the end. Wording comes from `notebook/specs/05_lab_copy.md` via `notebook/lab_copy_to_data.py` |
 | 006 | `#explore` | Working solo: launchpads, the "Show me how … changes across … in …" sentence, cell-type orbs, a snapshot card |
 | 007 | `#further` | The prize, then the three side pages as tiles |
 

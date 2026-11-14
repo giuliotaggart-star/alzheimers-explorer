@@ -159,7 +159,7 @@ data["caseStudies"] = new_cases
 lab = data["lab"]
 keep = ["donorTitle", "tableColumns", "nLabel", "foldWords", "minDonorsPerGroup", "launchpads", "builder", "snapshotLabel", "snapshotTitle", "snapshotQuestion", "snapshotDone", "snapshotBridge",
         "exportLabel", "effectLabel", "effectNote", "effectWords", "tooFewLabel", "tooFewNote", "dLabel", "dNote", "effectUnit", "noRatioLabel", "noRatioNote", "uLabel", "uPLabel", "uNote",
-        "sizesLabel", "sizesNote", "dotNote", "statsHeading", "explainLabels", "curiousLabel", "toExplore", "trendWords", "pValueLabel", "stepLabels", "chooseLabel", "moreLabel"]
+        "sizesLabel", "sizesNote", "dotNote", "statsHeading", "explainLabels", "curiousLabel", "toExplore", "trendWords", "pValueLabel", "stepLabels", "chooseLabel"]
 lab_new = {k: lab[k] for k in keep if k in lab}
 for k, v in sh.items(): lab_new[k] = v
 lab_new["verdicts"] = verdict_out

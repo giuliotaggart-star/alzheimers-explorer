@@ -2286,6 +2286,12 @@
     // a return visit resumes where the student left off
     const last = store.get('lab.last');
     if (last && byId(cases, last)) { const m = labGet(last); if (m.step > 0 || m.max > 0 || m.locked) requestAnimationFrame(() => labOpen(last, { quiet: true })); }
+    labRT.fns = {
+      verdictKey: labVerdictKey, stats: labStats, resample: labResample,
+      // the abstract for one investigation under one hypothesis, as the student would see it (used by the checks)
+      abstractFor: (id, hyp) => { const c = byId(data.caseStudies, id), S = labStats(c, 0); const fake = { cs: c, S, st: { hyp, verdict: labVerdictKey(hyp, S.p, S.dir) }, vars: (hy, S2) => labVars(c, S2 || S, hy) }; return labAbstract(fake); },
+      verdictFor: (id, hyp) => { const c = byId(data.caseStudies, id), S = labStats(c, 0); return { key: labVerdictKey(hyp, S.p, S.dir), p: S.p, pText: S.pText, dir: S.dir, evidence: S.evidence, n: [S.first.n, S.last.n], trend: S.trendKey }; },
+    };
     sec._labRT = labRT;   // read by the checks
     return sec;
   }
