@@ -1513,13 +1513,403 @@
     return sec;
   }
 
-  /* 005 · the lab: three investigations, each run as a real study (introduction, aims, methods, results, discussion).
-     Part A of the build: the data and the contract are in place; the picker and the stage arrive in part B. */
-  function secLab(def, n) {
-    const lab = data.lab || {};
+  /* ======================================================================================================
+     005 · THE LAB. Three investigations, each run as a real study: introduction, aims, methods, results, discussion.
+     The design language ("the instrument") is in notebook/specs/00_lab_design.md. The shared parts built here are reused by 006:
+     DotMatrix, Segmented, DonorPlot, DonorCard, EvidenceMeter and the readout strip.
+     ====================================================================================================== */
+  const LABK = () => data.lab || {};
+  const LUI = () => LABK().ui || {};
+  const mulberry = (a) => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const hashStr = (str) => { let x = 2166136261; for (const ch of String(str)) { x ^= ch.charCodeAt(0); x = Math.imul(x, 16777619); } return x >>> 0; };
+  const medianOf = (arr) => { const v = arr.slice().sort((a, b) => a - b), k = v.length; return k ? (k % 2 ? v[(k - 1) / 2] : (v[k / 2 - 1] + v[k / 2]) / 2) : NaN; };
+  const sig2 = (p) => (p === 0 ? '0' : String(Number(p.toPrecision(2))));
+  const tween = (ms, step, done) => {
+    if (still() || !ms) { step(1); if (done) done(); return; }
+    const t0 = performance.now();
+    const f = (now) => { const t = Math.min(1, (now - t0) / ms); step(easeIO(t)); if (t < 1) requestAnimationFrame(f); else if (done) done(); };
+    requestAnimationFrame(f);
+  };
+  const buzz = () => { try { if (navigator.vibrate) navigator.vibrate(10); } catch (e) { /* not supported */ } };
+
+  // what is remembered about each investigation, so a refresh or a return visit resumes at the same step
+  const LAB_NEW = () => ({ step: 0, max: 0, hyp: null, locked: false, methodsPick: null, methodsOk: false, check: 'none', pins: [], second: false, revealed: false, claim: {}, limits: { sel: [], checked: false }, finished: false, verdict: null, saved: false });
+  const labMem = {};
+  const labGet = (id) => (labMem[id] = labMem[id] || Object.assign(LAB_NEW(), store.get('lab.' + id) || {}));
+  const labSave = (id) => store.set('lab.' + id, labMem[id]);
+
+  /* ---------- the numbers for one investigation and one of its views ---------- */
+  function labStats(cs, viewIdx) {
+    const v = list(cs.views)[viewIdx || 0];
+    const Q = buildQuestion({ metric: v.metric, cellType: v.cellType, grouping: cs.grouping });
+    const first = Q.first, last = Q.last;
+    const p = Q.mw ? Q.mw.p : 1;
+    const dir = last.median > first.median ? 'up' : last.median < first.median ? 'down' : 'same';   // which way the medians moved
+    const trendKey = !isNum(Q.fold) ? 'same' : Q.fold > 1.1 ? 'up' : Q.fold < 0.9 ? 'down' : 'same';    // in words: the same cut-offs as the headline fold change
+    const enough = enoughDonors(Q);
+    const evidence = !enough ? 'tooFew' : p < 0.05 ? 'detected' : p < 0.1 ? 'suggestive' : 'none';
+    return { Q, v, first, last, p, dir, trendKey, enough, evidence, pText: sig2(p), dec: Q.dec, unit: Q.unit, cell: Q.cell };
+  }
+  // Which verdict the locked hypothesis earns. Rules: notebook/specs/05_lab.md, part F, point 23.
+  function labVerdictKey(hyp, p, dir) {
+    if (p < 0.05) return hyp === 'same' ? 'differenceFound' : hyp === dir ? 'supported' : 'contradicted';
+    return hyp === 'same' ? 'consistentNotProven' : 'notSupported';
+  }
+  // 200 redraws with replacement inside each end group, with a fixed seed: the share of them that keep the observed direction
+  function labResample(cs, S) {
+    const rnd = mulberry(20240 + hashStr(cs.id + (S.v.metric || '')) % 997);
+    const a = S.first.rows.map((r) => r.value), b = S.last.rows.map((r) => r.value);
+    const sign = Math.sign(medianOf(b) - medianOf(a));
+    const draw = (arr) => arr.map(() => arr[Math.floor(rnd() * arr.length)]);
+    let held = 0; const first5 = [];
+    for (let k = 0; k < 200; k += 1) {
+      const d = medianOf(draw(b)) - medianOf(draw(a));
+      if (Math.sign(d) === sign) held += 1;
+      if (k < 5) first5.push(d);
+    }
+    return { held, first5 };
+  }
+  function labVars(cs, S, hyp, extra) {
+    const ui = LUI();
+    const short = (x) => qty(x, shortUnit(S.unit), S.dec);
+    return Object.assign({
+      firstGroup: S.first.name, lastGroup: S.last.name, nFirst: String(S.first.n), nLast: String(S.last.n),
+      medianFirst: short(S.first.median), medianLast: short(S.last.median),
+      trend: (ui.trend || {})[S.trendKey], foldWords: foldWords(S.Q.fold), pValue: S.pText, held: String(labResample(cs, S).held),
+      hypothesis: hyp ? (ui.hypothesis || {})[hyp] : '', measurePhrase: cs.measurePhrase,
+    }, extra || {});
+  }
+
+  /* ---------- DotMatrix: every headline figure is drawn in the Doto dot-matrix face and lights up left to right when it changes ---------- */
+  function dm(text, cls) { const el = h('span', { class: 'dm' + (cls ? ' ' + cls : '') }); el.textContent = String(text); return el; }
+  function dmSet(el, text, animate) {
+    if (el.textContent === String(text)) return;
+    el.textContent = String(text);
+    if (animate && !still()) { el.classList.remove('lit'); void el.offsetWidth; el.classList.add('lit'); }
+  }
+
+  /* ---------- Segmented: a row of equal segments, never a dropdown; the chosen one is filled cream ---------- */
+  function segmented(o) {
+    const root = h('div', { class: 'sgm' + (o.locked ? ' locked' : '') });
+    const row = h('div', { class: 'sgmrow', role: 'radiogroup', 'aria-label': o.label || '' });
+    let value = o.value;
+    const btns = o.options.map((op) => h('button', { type: 'button', class: 'sgmb', role: 'radio', 'aria-checked': String(op.id === value), tabindex: op.id === value || (value == null && op === o.options[0]) ? '0' : '-1', disabled: o.locked ? true : null, 'data-k': `${o.name || 'sg'}-${op.id}`, onclick: () => choose(op.id) }, op.label));
+    const paint = () => btns.forEach((b, i) => { const on = o.options[i].id === value; b.setAttribute('aria-checked', String(on)); b.tabIndex = on || (value == null && i === 0) ? 0 : -1; });
+    function choose(id) { if (o.locked || id === value) return; value = id; paint(); buzz(); if (o.onChange) o.onChange(id); }
+    row.addEventListener('keydown', (ev) => {
+      if (o.locked || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(ev.key)) return;
+      ev.preventDefault();
+      const i = Math.max(0, o.options.findIndex((x) => x.id === value));
+      const j = (i + (ev.key === 'ArrowLeft' || ev.key === 'ArrowUp' ? -1 : 1) + o.options.length) % o.options.length;
+      choose(o.options[j].id); btns[j].focus();
+    });
+    row.append(...btns);
+    root.append(monoLabel(o.label, 'p'), row);
+    return { el: root, get: () => value, set: (id) => { value = id; paint(); } };
+  }
+
+  /* ---------- EvidenceMeter: three segments, a three-word verdict and the p-value ---------- */
+  function evidenceMeter() {
+    const ev = LUI().evidence || {};
+    const segs = [0, 1, 2].map(() => h('span', { class: 'evs' }));
+    const word = h('span', { class: 'evword' });
+    const pv = dm('');
+    const el = h('div', { class: 'evm' }, monoLabel(ev.label, 'p'), h('div', { class: 'evrow' }, h('div', { class: 'evsegs', role: 'img' }, segs), h('span', { class: 'evp' }, monoLabel('p', 'span'), pv)), word);
+    return {
+      el,
+      update(S, animate) {
+        const lit = { tooFew: 0, none: 1, suggestive: 2, detected: 3 }[S.evidence];
+        segs.forEach((sg, i) => { sg.style.transitionDelay = animate && !still() ? `${i * 120}ms` : '0ms'; sg.classList.toggle('on', i < lit); });
+        word.textContent = ev[S.evidence] || '';
+        el.querySelector('.evsegs').setAttribute('aria-label', ev[S.evidence] || '');
+        dmSet(pv, S.evidence === 'tooFew' ? '-' : S.pText, animate);
+      },
+    };
+  }
+
+  /* ---------- readout strip: the two medians, the change in plain words, the donors compared, and the meter ---------- */
+  function readoutStrip() {
+    const ui = LUI().common || {};
+    const mk = (label) => { const fig = dm(''); const unit = h('span', { class: 'rdunit' }); return { box: h('div', { class: 'rd' }, monoLabel(label, 'p'), h('div', { class: 'rdv' }, fig, unit)), fig, unit, label }; };
+    const a = mk(ui.median), b = mk(ui.median), c = mk(ui.change), d = mk(ui.donors);
+    const meter = evidenceMeter();
+    const el = h('div', { class: 'readouts' }, a.box, b.box, c.box, d.box, meter.el);
+    return {
+      el,
+      update(S, animate) {
+        const set = (cell, text, unit, i) => { const go = () => { dmSet(cell.fig, text, animate); cell.unit.textContent = unit || ''; cell.box.classList.add('on'); }; if (animate && !still()) setTimeout(go, i * 260); else go(); };
+        const lab = (g) => `${ui.median} ${g}`;
+        a.box.firstChild.textContent = lab(S.first.name); b.box.firstChild.textContent = lab(S.last.name);
+        const unit = shortUnit(S.unit) === '%' ? '%' : S.unit;
+        set(a, num(S.first.median, S.dec), unit, 0); set(b, num(S.last.median, S.dec), unit, 1);
+        set(c, foldWords(S.Q.fold), '', 2);
+        set(d, String(S.first.n + S.last.n), '', 3);
+        setTimeout(() => meter.update(S, animate), animate && !still() ? 4 * 260 : 0);
+      },
+      reset() { [a, b, c, d].forEach((x) => { x.box.classList.remove('on'); }); },
+    };
+  }
+
+  /* ---------- DonorCard: who this dot is. Never an exact age. ---------- */
+  function donorCard() {
+    const el = h('div', { class: 'dcard', 'aria-live': 'polite' });
+    const labelOf = (kind, id) => { const x = kind === 'g' ? byId(data.groupings, id) : byId(data.confounders, id); return x ? label(x) : id; };
+    const fields = [['donor', null], ['age', 'age'], ['sex', 'sex'], ['apoe4', 'apoe4'], ['adnc', 'adnc'], ['braakBand', 'braak'], ['cognitive', 'cognitive']];
+    return {
+      el,
+      set(donor) {
+        el.replaceChildren();
+        if (!donor) { el.classList.add('empty'); return; }
+        el.classList.remove('empty');
+        fields.forEach(([key, ref]) => {
+          const lab = key === 'donor' ? donor.id : (ref === 'age' || ref === 'sex' || ref === 'apoe4') ? labelOf('c', ref) : labelOf('g', ref);
+          el.append(h('div', { class: 'dcf' }, key === 'donor' ? monoLabel('ID', 'span') : monoLabel(lab, 'span'), h('span', { class: 'dcv', text: key === 'donor' ? donor.id : String(donor[key]) })));
+        });
+      },
+    };
+  }
+
+  /* ---------- DonorPlot: one circle per donor, keyed by donor id so the same circle can travel between layouts ---------- */
+  function donorPlot(cs, id) {
+    const views = list(cs.views).map((_, i) => labStats(cs, i));
+    const base = views[0];
+    const groups = base.Q.groups.map((g) => g.name);
+    const cellCol = colourOf(base.cell);
+    const cream = css('--cream', '#FBE9CF'), coral = css('--coral', '#F28B74'), muted = css('--muted', '#A8A29A');
+    const root = h('div', { class: 'dplotwrap' });
+    const svg = s('svg', { class: 'dplot', role: 'group', tabindex: '0', 'aria-label': questionText(base.Q) });
+    const defs = s('defs');
+    const frame = s('g'), outlines = s('g', { class: 'outlines' }), meds = s('g'), dotsG = s('g'), arrows = s('g');
+    const fring = s('circle', { r: 9, fill: 'none', stroke: cream, 'stroke-width': 2, opacity: 0, class: 'fring' });
+    svg.append(defs, frame, outlines, meds, dotsG, arrows, fring);
+    const tableBox = h('div', { class: 'dtable', hidden: true });
+    root.append(svg, tableBox);
+    // donors: one entry each, in group order then by value
+    const byDonor = new Map();
+    base.Q.groups.forEach((g, gi) => g.rows.forEach((r) => byDonor.set(r.donor.id, { id: r.donor.id, donor: r.donor, gi, vals: [r.value] })));
+    views.slice(1).forEach((V, k) => V.Q.groups.forEach((g) => g.rows.forEach((r) => { const e = byDonor.get(r.donor.id); if (e) e.vals[k + 1] = r.value; })));
+    const D = [...byDonor.values()];
+    D.forEach((d, i) => { d.jit = ((i * 0.61803398875) % 1); d.el = s('circle', { cx: 0, cy: 0, r: 6, fill: cellCol, 'data-id': d.id, class: 'dd' }); d.shown = false; dotsG.append(d.el); });
+    const order = D.slice().sort((a, b) => a.gi - b.gi || a.vals[0] - b.vals[0]);
+    let W = 0, H = 0, vi = 0, focusId = null, tint = null, medShown = false, hypDir = null, obsShown = false;
+    const pins = new Set(list(labGet(id).pins));
+    const hooks2 = { hover: null, pins: null };
+    const M = { l: 54, r: 12, t: 18, b: 56 };
+    const axisOf = (i) => niceAxis(views[i].Q.max * 1.05);
+    const band = () => (W - M.l - M.r) / groups.length;
+    const Yv = (v, i) => M.t + (1 - v / axisOf(i).max) * (H - M.t - M.b);
+    const Xd = (d) => M.l + d.gi * band() + band() * (0.16 + 0.68 * d.jit);
+    const topY = () => M.t - 34;
+    const place = (d, animate) => {
+      const e = d.el, v = d.vals[vi];
+      e.style.transition = animate && !still() ? 'transform 600ms ease-in-out, fill 300ms ease' : 'none';
+      const x = Xd(d), y = d.shown && isNum(v) ? Yv(v, vi) : topY();
+      e.style.transform = `translate(${x}px, ${y}px)`;
+      e.style.opacity = d.shown && isNum(v) ? 1 : 0;
+      e.setAttribute('fill', tint ? tint.get(d.id) || cellCol : cellCol);
+      e.classList.toggle('pinned', pins.has(d.id));
+    };
+    const ringPlace = (animate) => { const d = D.find((x) => x.id === focusId); if (!d || !d.shown) { fring.style.opacity = 0; return; } fring.style.transition = animate && !still() ? 'transform 200ms ease' : 'none'; fring.style.transform = `translate(${Xd(d)}px, ${Yv(d.vals[vi], vi)}px)`; fring.style.opacity = 1; };
+    function drawFrame() {
+      frame.replaceChildren(); outlines.replaceChildren(); meds.replaceChildren();
+      const ax = axisOf(vi), base0 = H - M.b;
+      const line = (x1, y1, x2, y2, o, w) => s('line', { x1, y1, x2, y2, stroke: cream, 'stroke-opacity': o, 'stroke-width': w || 1 });
+      frame.append(line(M.l, M.t, M.l, base0, 0.5, 1.5), line(M.l, base0, W - M.r, base0, 0.5, 1.5));
+      const tx = (x, y, t, a) => s('text', { x, y, 'text-anchor': a || 'end', fill: muted, 'font-size': 11, 'font-family': css('--mono', 'monospace'), 'letter-spacing': 0.8 }, String(t).toUpperCase());
+      frame.append(tx(M.l - 8, base0 + 4, '0'));
+      ax.ticks.forEach((t) => { const y = Yv(t, vi); frame.append(line(M.l - 4, y, M.l + 5, y, 0.5, 1.5), line(M.l + 5, y, W - M.r, y, 0.08, 1), tx(M.l - 8, y + 4, num(t, 2))); });
+      frame.append(s('text', { x: 10, y: 11, fill: cream, 'font-size': 12, 'font-family': css('--mono', 'monospace'), 'letter-spacing': 0.8 }, yTitle(views[vi].Q).toUpperCase()));
+      groups.forEach((g, gi) => {
+        const x0 = M.l + gi * band();
+        frame.append(tx(x0 + band() / 2, base0 + 22, g, 'middle'));
+        const gq = views[0].Q.groups[gi];
+        frame.append(tx(x0 + band() / 2, base0 + 38, fill((LABK().nLabel) || '{{n}}', { n: gq.n }), 'middle'));
+        outlines.append(s('rect', { x: x0 + band() * 0.12, y: M.t + 4, width: band() * 0.76, height: base0 - M.t - 4, rx: 3, fill: 'none', stroke: cream, 'stroke-opacity': 0.28, 'stroke-width': 1.5, 'stroke-dasharray': '1 6', 'stroke-linecap': 'round' }));
+        const m = views[vi].Q.groups[gi];
+        if (m && m.n > 0) { const ml = s('line', { x1: x0 + band() * 0.1, x2: x0 + band() * 0.9, y1: 0, y2: 0, stroke: cream, 'stroke-width': 3, 'stroke-linecap': 'round', class: 'med', 'data-gi': gi }); ml.style.transform = `translate(0px, ${Yv(m.median, vi)}px)`; ml.style.opacity = medShown ? 1 : 0; meds.append(ml); }
+      });
+      outlines.style.opacity = D.some((d) => d.shown) ? 0 : 1;
+    }
+    function arrowPath(x1, y1, x2, y2) { const a = Math.atan2(y2 - y1, x2 - x1), hd = 9; const p = (k) => `${(x2 - hd * Math.cos(a + k)).toFixed(1)} ${(y2 - hd * Math.sin(a + k)).toFixed(1)}`; return `M${x1.toFixed(1)} ${y1.toFixed(1)} L${x2.toFixed(1)} ${y2.toFixed(1)} M${p(0.5)} L${x2.toFixed(1)} ${y2.toFixed(1)} L${p(-0.5)}`; }
+    const hypEl = s('path', { fill: 'none', stroke: cream, 'stroke-width': 2.5, 'stroke-dasharray': '7 6', 'stroke-linecap': 'round', opacity: 0 });
+    const obsEl = s('path', { fill: 'none', stroke: cream, 'stroke-width': 2.5, 'stroke-linecap': 'round', opacity: 0 });
+    arrows.append(hypEl, obsEl);
+    const drawArrows = () => {
+      const x1 = M.l + band() * 0.5, x2 = M.l + (groups.length - 0.5) * band(), mid = (M.t + H - M.b) / 2, span = (H - M.t - M.b) * 0.26;
+      if (hypDir) { const y1 = hypDir === 'up' ? mid + span : hypDir === 'down' ? mid - span : mid, y2 = hypDir === 'up' ? mid - span : hypDir === 'down' ? mid + span : mid; hypEl.setAttribute('d', arrowPath(x1, y1, x2, y2)); }
+      const A = views[vi].Q.groups.find((g) => g.name === base.first.name), B = views[vi].Q.groups.find((g) => g.name === base.last.name);
+      if (A && B && A.n && B.n) obsEl.setAttribute('d', arrowPath(x1 + 14, Yv(A.median, vi) - 12, x2 + 14, Yv(B.median, vi) - 12));
+    };
+    const clipIn = (el, show, ms) => {   // an arrow draws across the plot from the first column to the last
+      if (!show) { el.style.opacity = 0; return; }
+      const len = el.getTotalLength ? el.getTotalLength() : 300;
+      el.style.opacity = 1;
+      if (still()) { el.style.clipPath = 'none'; return; }
+      tween(ms || 900, (t) => { el.style.clipPath = `inset(-10px ${(100 - t * 100).toFixed(1)}% -10px -10px)`; }, () => { el.style.clipPath = 'none'; });
+      void len;
+    };
+    function layout(animate) {
+      const r = root.getBoundingClientRect(); W = Math.max(240, Math.round(r.width)); H = Math.max(200, Math.round(r.height));
+      svg.setAttribute('width', W); svg.setAttribute('height', H); svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+      drawFrame(); D.forEach((d) => place(d, animate)); drawArrows(); ringPlace(false);
+    }
+    const ro = 'ResizeObserver' in window ? new ResizeObserver(() => { if (root.isConnected && root.clientWidth > 0) layout(false); }) : null;
+    if (ro) ro.observe(root);
+    function setPinned(idv, on) { if (on) pins.add(idv); else pins.delete(idv); const d = D.find((x) => x.id === idv); if (d) d.el.classList.toggle('pinned', pins.has(idv)); if (hooks2.pins) hooks2.pins([...pins]); }
+    function togglePin(idv) { setPinned(idv, !pins.has(idv)); }
+    const focusDonor = (idv) => { focusId = idv; ringPlace(true); if (hooks2.hover) hooks2.hover((D.find((x) => x.id === idv) || {}).donor || null); };
+    D.forEach((d) => {
+      d.el.addEventListener('pointerenter', () => { if (hooks2.hover) hooks2.hover(d.donor); });
+      d.el.addEventListener('pointerleave', () => { if (hooks2.hover) hooks2.hover(focusId ? (D.find((x) => x.id === focusId) || {}).donor || null : null); });
+      d.el.addEventListener('click', () => { focusDonor(d.id); togglePin(d.id); });
+    });
+    svg.addEventListener('keydown', (ev) => {
+      const shown = order.filter((d) => d.shown);
+      if (!shown.length) return;
+      const i = Math.max(0, shown.findIndex((d) => d.id === focusId));
+      const go = (j) => { ev.preventDefault(); focusDonor(shown[(j + shown.length) % shown.length].id); };
+      if (ev.key === 'ArrowRight') go(focusId ? i + 1 : 0);
+      else if (ev.key === 'ArrowLeft') go(focusId ? i - 1 : 0);
+      else if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') { const cur = shown[i], mates = shown.filter((d) => d.gi === cur.gi); const k = mates.findIndex((d) => d.id === cur.id); const n2 = mates[Math.max(0, Math.min(mates.length - 1, k + (ev.key === 'ArrowUp' ? 1 : -1)))]; ev.preventDefault(); focusDonor(n2.id); }
+      else if ((ev.key === 'Enter' || ev.key === ' ') && focusId) { ev.preventDefault(); togglePin(focusId); }
+      else if (ev.key === 'Escape') { focusId = null; ringPlace(false); if (hooks2.hover) hooks2.hover(null); }
+    });
+    svg.addEventListener('focus', () => { if (!focusId) { const first = order.find((d) => d.shown); if (first) focusDonor(first.id); } });
+    return {
+      el: root, svg, donors: D, pins: () => [...pins], views,
+      onHover(fn) { hooks2.hover = fn; }, onPins(fn) { hooks2.pins = fn; },
+      layout, togglePin, setPinned, focusDonor,
+      view: () => vi,
+      // the donors drop in one group at a time, then the medians draw (everything at once under reduced motion)
+      reveal(done) {
+        const groupsN = groups.length;
+        if (still()) { D.forEach((d) => { d.shown = true; }); medShown = true; outlines.style.opacity = 0; layout(false); meds.querySelectorAll('.med').forEach((m) => { m.style.opacity = 1; }); if (done) done(); return; }
+        D.forEach((d) => { d.shown = false; place(d, false); });
+        outlines.style.transition = 'opacity 400ms ease'; outlines.style.opacity = 0;
+        groups.forEach((g, gi) => setTimeout(() => { D.filter((d) => d.gi === gi).forEach((d) => { d.shown = true; d.el.getBoundingClientRect(); place(d, true); }); }, gi * 600));
+        setTimeout(() => { medShown = true; meds.querySelectorAll('.med').forEach((m, k) => { m.style.transition = 'opacity 500ms ease'; setTimeout(() => { m.style.opacity = 1; }, k * 120); }); }, groupsN * 600 + 500);
+        setTimeout(() => { if (done) done(); }, groupsN * 600 + 1300);
+      },
+      settle() { D.forEach((d) => { d.shown = true; }); medShown = true; outlines.style.opacity = 0; layout(false); meds.querySelectorAll('.med').forEach((m) => { m.style.opacity = 1; }); },
+      empty() { D.forEach((d) => { d.shown = false; }); medShown = false; layout(false); outlines.style.opacity = 1; },
+      // the same circles travel to their positions in another measure
+      setView(i, animate) { vi = i; drawFrame(); D.forEach((d) => place(d, animate !== false)); drawArrows(); ringPlace(true); meds.querySelectorAll('.med').forEach((m) => { m.style.opacity = medShown ? 1 : 0; }); },
+      colourBy(map) { tint = map; D.forEach((d) => place(d, true)); },
+      hypothesis(dir, show) { hypDir = dir; drawArrows(); clipIn(hypEl, !!dir && show !== false, 900); },
+      hideHypothesis() { hypEl.style.opacity = 0; },
+      observed(show) { obsShown = show; drawArrows(); clipIn(obsEl, show, 900); },
+      table(on) { tableBox.hidden = !on; svg.style.visibility = on ? 'hidden' : 'visible'; if (on) { tableBox.replaceChildren(statsTable(views[vi].Q)); } },
+      cellColour: cellCol, stats: (i) => views[i || 0],
+    };
+  }
+
+  /* ---------- the picker and the stage ---------- */
+  const pad2 = (k) => String(k).padStart(2, '0');
+  const tickSvg = () => { const sv = s('svg', { viewBox: '0 0 16 16', width: 14, height: 14, 'aria-hidden': 'true' }); sv.append(s('path', { d: 'M3 8.5 L6.5 12 L13 4.5', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })); return sv; };
+  const labRT = { host: null, def: null, ctx: null };
+  const LABSTEP = [];   // the five step builders; each takes the investigation's context and returns { vis, read, pill }
+
+  function labPicker() {
+    const cases = list(data.caseStudies), ui = LUI();
+    return h('ul', { class: 'tiles labpick' }, cases.map((cs, i) => {
+      const st = labGet(cs.id);
+      const cell = cellOf(((list(cs.views)[0]) || {}).cellType);
+      return h('li', {}, h('button', { type: 'button', class: 'card tile pick', 'data-k': 'inv-' + cs.id, onclick: () => labOpen(cs.id) },
+        h('span', { class: 'pickhead' }, dm(pad2(i + 1)), h('span', { class: 'pdotc', style: `background:${colourOf(cell)}`, 'aria-hidden': 'true' })),
+        h('span', { class: 't', text: cs.plainTitle }), h('span', { class: 's', text: cs.pickerLine }),
+        st.finished ? h('span', { class: 'pickdone' }, tickSvg(), h('span', { text: (ui.verdictWords || {})[st.verdict] || '' })) : null));
+    }));
+  }
+
+  function labOpen(id, opts) {
+    const cs = byId(data.caseStudies, id);
+    store.set('lab.last', id);
+    const ctx = labMakeCtx(cs);
+    labRT.ctx = ctx;
+    labRT.host.replaceChildren(ctx.stage);
+    ctx.render();
+    if (!(opts && opts.quiet)) requestAnimationFrame(() => scrollToY(topOf(ctx.stage) - 64));
+  }
+  function labClose() {
+    store.del('lab.last'); labRT.ctx = null;
+    labRT.host.replaceChildren(labPicker());
+    requestAnimationFrame(() => { const el = labRT.host.closest('.sec'); if (el) scrollToY(topOf(el)); });
+  }
+
+  function labMakeCtx(cs) {
+    const id = cs.id, st = labGet(id), ui = LUI(), names = list(LABK().stepNames);
+    const S = labStats(cs, 0);
+    const plot = donorPlot(cs, id);
+    const dcard = donorCard(); dcard.set(null);
+    const strip = readoutStrip();
+    plot.onHover((d) => dcard.set(d));
+    plot.onPins((p) => { st.pins = p; labSave(id); });
+    const plotArea = h('div', { class: 'vplotarea' }, plot.el);
+    const plotPanel = h('div', { class: 'vplot' }, plotArea, dcard.el);
     const cases = list(data.caseStudies);
-    const row = h('ul', { class: 'tiles' }, cases.map((c) => h('li', {}, h('div', { class: 'card' }, h('span', { class: 't', text: c.plainTitle }), h('span', { class: 's', text: c.pickerLine })))));
-    return sectionEl(def, 'lab', [badge(n, def.name), h('h2', { class: 'sech' }, lab.heading), para(lab.intro, 'lead')], row, null);
+    // the slim bar: three numbered investigations on the left, the five steps as a progress rule on the right
+    const invSeg = h('div', { class: 'stinv', role: 'group', 'aria-label': LABK().heading || '' }, cases.map((c, i) => h('button', { type: 'button', class: 'sgmb', 'aria-pressed': String(c.id === id), 'data-k': 'seg-' + c.id, onclick: () => { if (c.id !== id) labOpen(c.id, { quiet: true }); } }, dm(pad2(i + 1)))));
+    const ruleBtns = names.map((nm, k) => h('button', { type: 'button', class: 'strule', 'data-k': 'rule-' + k, onclick: () => ctx.goStep(k) }, h('span', { class: 'sru' }, pad2(k + 1)), h('span', { class: 'srn', text: nm })));
+    const bead = h('span', { class: 'bead', 'aria-hidden': 'true' });
+    const rhead = h('div', { class: 'rhead' });
+    const rbody = h('div', { class: 'rbody' });
+    const rfoot = h('div', { class: 'rfoot' });
+    const vis = h('section', { class: 'vis', 'aria-label': cs.plainTitle });
+    const read = h('section', { class: 'read' }, rhead, rbody, rfoot);
+    const stage = h('div', { class: 'stage', 'data-inv': id, 'data-step': '0' },
+      h('div', { class: 'sthread', 'aria-hidden': 'true' }, bead),
+      h('div', { class: 'stbar' }, invSeg, h('div', { class: 'strules' }, ruleBtns)),
+      h('div', { class: 'stbody' }, vis, read));
+    const ctx = {
+      cs, id, st, S, plot, dcard, strip, plotPanel, plotArea, stage, vis, read, rbody, cache: {},
+      vars: (hyp, S2) => labVars(cs, S2 || S, hyp === undefined ? st.hyp : hyp),
+      save: () => labSave(id),
+      goStep(k) { if (k < 0 || k > st.max || k >= names.length) return; st.step = k; ctx.save(); ctx.render(); },
+      next() { st.step = Math.min(names.length - 1, st.step + 1); st.max = Math.max(st.max, st.step); ctx.save(); ctx.render(); },
+      back() { if (st.step === 0) labClose(); else { st.step -= 1; ctx.save(); ctx.render(); } },
+      render() {
+        const i = st.step;
+        stage.dataset.step = String(i);
+        ruleBtns.forEach((b, k) => { b.disabled = k > st.max; b.classList.toggle('on', k === i); b.classList.toggle('done', k < i || (k <= st.max && k !== i)); if (k === i) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); });
+        invSeg.querySelectorAll('.sgmb').forEach((b, k) => b.setAttribute('aria-pressed', String(cases[k].id === id)));
+        bead.style.top = `${((i + 0.5) / names.length) * 100}%`;
+        rhead.replaceChildren(dm(pad2(i + 1), 'rnum'), h('span', { class: 'rstep', text: names[i] }));
+        ctx.wantStrip = false;
+        const r = (LABSTEP[i] || labStub)(ctx, i);
+        vis.replaceChildren(r.vis);
+        rbody.replaceChildren(...list(r.read).flat(Infinity).filter(Boolean));
+        // the readout strip sits under the plot on a wide screen and at the top of the reading panel on a phone
+        strip.el.remove();
+        if (ctx.wantStrip) { if (window.innerWidth < 900) rbody.prepend(strip.el); else plotPanel.insertBefore(strip.el, dcard.el); }
+        rbody.scrollTop = 0;
+        const p = r.pill || {};
+        const pillEl = pill(p.label, p.onclick, { 'data-k': 'pill', 'aria-disabled': p.dim ? 'true' : null, class: 'pill' + (p.dim ? ' dim' : '') });
+        rfoot.replaceChildren(link(ui.common.back, () => ctx.back(), { 'data-k': 'back' }), pillEl);
+        ctx.pillEl = pillEl;
+        if (r.after) r.after();
+      },
+    };
+    return ctx;
+  }
+  // until a step is built, it shows its plot (or an empty frame) and its pill
+  function labStub(ctx, i) {
+    const pills = LUI().pills || {};
+    const label = [pills.setAim, pills.lock, pills.run, pills.discuss, pills.next][i];
+    ctx.wantStrip = i === 3;
+    return { vis: i === 0 || i === 2 ? h('div', { class: 'vdiagram' }) : ctx.plotPanel, read: [], pill: { label, onclick: () => ctx.next() } };
+  }
+
+  function secLab(def, n) {
+    const lab = LABK(), cases = list(data.caseStudies);
+    const host = h('div', { class: 'labhost' });
+    labRT.host = host; labRT.def = def;
+    host.append(labPicker());
+    const sec = sectionEl(def, 'labsec', [badge(n, def.name), h('h2', { class: 'sech' }, lab.heading), para(lab.intro, 'lead')], host, null);
+    // a return visit resumes where the student left off
+    const last = store.get('lab.last');
+    if (last && byId(cases, last)) { const m = labGet(last); if (m.step > 0 || m.max > 0 || m.locked) requestAnimationFrame(() => labOpen(last, { quiet: true })); }
+    sec._labRT = labRT;   // read by the checks
+    return sec;
   }
 
   /* 006 · working solo: the next step after the guided questions */
