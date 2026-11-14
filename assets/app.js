@@ -1671,7 +1671,8 @@
         el.classList.remove('empty');
         fields.forEach(([key, ref]) => {
           const lab = key === 'donor' ? donor.id : (ref === 'age' || ref === 'sex' || ref === 'apoe4') ? labelOf('c', ref) : labelOf('g', ref);
-          el.append(h('div', { class: 'dcf' }, key === 'donor' ? monoLabel('ID', 'span') : monoLabel(lab, 'span'), h('span', { class: 'dcv', text: key === 'donor' ? donor.id : String(donor[key]) })));
+          if (key === 'donor') { el.append(h('div', { class: 'dch' }, monoLabel(LUI().donorCard, 'span'), ' ', h('span', { class: 'dcv', text: donor.id }))); return; }
+          el.append(h('div', { class: 'dcf' }, monoLabel(lab, 'span'), h('span', { class: 'dcv', text: String(donor[key]) })));
         });
       },
     };
@@ -1836,6 +1837,7 @@
   function labOpen(id, opts) {
     const cs = byId(data.caseStudies, id);
     store.set('lab.last', id);
+    setTimeout(() => window.dispatchEvent(new Event('scroll')), 60);
     const ctx = labMakeCtx(cs);
     labRT.ctx = ctx;
     labRT.host.replaceChildren(ctx.stage);
@@ -1865,6 +1867,7 @@
     const invSeg = h('div', { class: 'stinv', role: 'group', 'aria-label': LABK().heading || '' }, cases.map((c, i) => h('button', { type: 'button', class: 'sgmb', 'aria-pressed': String(c.id === id), 'data-k': 'seg-' + c.id, onclick: () => { if (c.id !== id) labOpen(c.id, { quiet: true }); } }, dm(pad2(i + 1)))));
     const ruleBtns = names.map((nm, k) => h('button', { type: 'button', class: 'strule', 'data-k': 'rule-' + k, onclick: () => ctx.goStep(k) }, h('span', { class: 'sru' }, pad2(k + 1)), h('span', { class: 'srn', text: nm })));
     const bead = h('span', { class: 'bead', 'aria-hidden': 'true' });
+    const ruleScroll = ruleBtns[0] ? ruleBtns[0].parentElement : null;
     const rhead = h('div', { class: 'rhead' });
     const rbody = h('div', { class: 'rbody' });
     const rfoot = h('div', { class: 'rfoot' });
@@ -1887,6 +1890,7 @@
         ruleBtns.forEach((b, k) => { b.disabled = k > st.max; b.classList.toggle('on', k === i); b.classList.toggle('done', k < i || (k <= st.max && k !== i)); if (k === i) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); });
         invSeg.querySelectorAll('.sgmb').forEach((b, k) => b.setAttribute('aria-pressed', String(cases[k].id === id)));
         bead.style.top = `${((i + 0.5) / names.length) * 100}%`;
+        requestAnimationFrame(() => { const strip = ruleBtns[i] && ruleBtns[i].parentElement; if (strip && strip.scrollWidth > strip.clientWidth) { const sb = strip.getBoundingClientRect(), bb = ruleBtns[i].getBoundingClientRect(); const left = bb.left - sb.left + strip.scrollLeft - (strip.clientWidth - bb.width) / 2; strip.scrollTo({ left: Math.max(0, left), behavior: still() ? 'auto' : 'smooth' }); } });
         rhead.replaceChildren(dm(pad2(i + 1), 'rnum'), h('span', { class: 'rstep', text: names[i] }));
         (ctx.cache.pipeTimers || []).forEach(clearTimeout); ctx.cache.pipeTimers = [];
         ctx.wantStrip = false;
@@ -1906,13 +1910,16 @@
         rfoot.replaceChildren(link(ui.common.back, () => ctx.back(), { 'data-k': 'back' }), pillEl);
         ctx.pillEl = pillEl;
         if (r.after) r.after();
-        requestAnimationFrame(() => ctx.fade());
+        ctx.watchFade(); ctx.fade(); requestAnimationFrame(() => ctx.fade());
       },
       // a 24px fade at the bottom edge of the reading panel while there is more below it
       fade() { const more = rbody.scrollHeight - rbody.scrollTop - rbody.clientHeight > 2; rbody.classList.toggle('more', more); },
     };
     rbody.addEventListener('scroll', () => ctx.fade(), { passive: true });
-    if ('ResizeObserver' in window) new ResizeObserver(() => ctx.fade()).observe(rbody);
+    // the fade follows the content: it is recomputed when the panel or anything inside it changes size or is replaced
+    const fadeRO = 'ResizeObserver' in window ? new ResizeObserver(() => ctx.fade()) : null;
+    ctx.watchFade = () => { if (!fadeRO) return; fadeRO.disconnect(); fadeRO.observe(rbody); [...rbody.children].forEach((k) => fadeRO.observe(k)); };
+    if ('MutationObserver' in window) new MutationObserver(() => ctx.fade()).observe(rbody, { childList: true, subtree: true, attributes: true, characterData: true });
     return ctx;
   }
   // until a step is built, it shows its plot (or an empty frame) and its pill
@@ -2176,8 +2183,7 @@
     const V = (L.verdicts || {})[key] || {};
     const verdict = h('div', { class: 'rblock reveal verdict' },
       h('p', { class: 'vline1' }, V.decision), h('p', {}, fillNodes(V.body, vars)),
-      key === 'notSupported' && S.p < 0.1 ? h('p', {}, fillNodes(L.verdicts.notSupportedTrend, vars)) : null,
-      h('p', { class: 'soft' }, L.lockedNote));
+      key === 'notSupported' && S.p < 0.1 ? h('p', {}, fillNodes(L.verdicts.notSupportedTrend, vars)) : null);
     const caption = h('div', { class: 'vcap' }, h('p', {}, fillNodes(cs.results.look, vars)), h('p', {}, fillNodes(cs.results.shows, vars)));
     // CHECK: try to break the result
     const checkOut = h('div', { class: 'chkout', 'aria-live': 'polite' });
@@ -2610,6 +2616,8 @@
       document.body.classList.toggle('past-title', !!titleEl && titleEl.getBoundingClientRect().bottom < 64);
       // the rail and the phone progress line stay hidden on the title screen; they fade in once the next section is 30% on screen
       const nextEl = homeSecs[1] ? $(homeSecs[1].id) : null;
+      const stageEl = document.querySelector('.stage');
+      if (stageEl) { const r = stageEl.getBoundingClientRect(), vis = Math.min(r.bottom, window.innerHeight) - Math.max(r.top, 0); document.body.classList.toggle('stage-on', vis > 0.4 * Math.min(r.height, window.innerHeight)); } else document.body.classList.remove('stage-on');
       document.body.classList.toggle('rail-on', !nextEl || nextEl.getBoundingClientRect().top < window.innerHeight * 0.7);
       const { idx, frac } = sectionAtMid();
       const p = homeSecs.length > 1 ? Math.min(1, (idx + frac) / (homeSecs.length - 1)) : 1;

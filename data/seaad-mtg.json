@@ -165,7 +165,6 @@
    {
     "id": "inflammation",
     "title": "Neuroinflammation track",
-    "blurb": "PLACEHOLDER one line on why immune cells and their genes are worth a look.",
     "metric": "TREM2",
     "cellType": "microglia-pvm",
     "grouping": "adnc"
@@ -173,7 +172,6 @@
    {
     "id": "synapse",
     "title": "Synaptic breakdown track",
-    "blurb": "PLACEHOLDER one line on why inhibitory neurons are worth a look.",
     "metric": "GAD1",
     "cellType": "sst",
     "grouping": "braak"
@@ -181,7 +179,6 @@
    {
     "id": "myelin",
     "title": "Axon insulation track",
-    "blurb": "PLACEHOLDER one line on why myelin-producing cells are worth a look.",
     "metric": "MBP",
     "cellType": "oligodendrocyte",
     "grouping": "cognitive"
