@@ -248,6 +248,11 @@ button.chip:hover, a.chip:hover { color: var(--bg); background: var(--cream); }
   .rbody > .readouts { max-width: none; }
   .dcard { padding: 6px 12px; min-height: 40px; }
 }
+svg.vdiagram { width: 100%; height: 100%; display: block; }
+.rblock { display: flex; flex-direction: column; gap: 6px; }
+.rblock .label { color: var(--muted); }
+.gl { color: inherit; text-decoration: underline dotted; text-underline-offset: 0.25em; text-decoration-thickness: 2px; cursor: help; }
+.gldef { color: var(--muted); font-size: 1rem; }
 @media (prefers-reduced-motion: reduce) { .dm.lit { animation: none; } .sthread .bead, .rd, .evs { transition: none; } }
 
 /* ---------- dotted ring (decoration) ---------- */

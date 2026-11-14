@@ -1899,6 +1899,105 @@
     return { vis: i === 0 || i === 2 ? h('div', { class: 'vdiagram' }) : ctx.plotPanel, read: [], pill: { label, onclick: () => ctx.next() } };
   }
 
+  /* ---------- glossary terms inside lab text: a dotted underline that opens a one-line definition on tap or focus ---------- */
+  function glossNodes(text, vars) {
+    const filled = fill(text, vars);
+    const terms = list(data.glossary).filter((g) => g && isText(g.term) && g.term !== 'PLACEHOLDER' && isText(g.plain)).sort((a, b) => b.term.length - a.term.length);
+    if (!terms.length) return [filled];
+    const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp('\\b(' + terms.map((g) => esc(g.term)).join('|') + ')\\b', 'i');
+    const out = [];
+    let rest = filled;
+    for (;;) {
+      const m = re.exec(rest);
+      if (!m) { out.push(rest); break; }
+      const g = terms.find((t) => t.term.toLowerCase() === m[1].toLowerCase());
+      out.push(rest.slice(0, m.index));
+      const def = h('span', { class: 'gldef', hidden: true, role: 'note', text: ` ${g.plain}.` });
+      const btn = h('button', { type: 'button', class: 'gl', 'aria-expanded': 'false', onclick: () => { const open = def.hidden; def.hidden = !open; btn.setAttribute('aria-expanded', String(open)); } }, m[1]);
+      out.push(btn, def);
+      rest = rest.slice(m.index + m[1].length);
+    }
+    return out;
+  }
+  const labBlock = (name, kids) => h('div', { class: 'rblock' }, monoLabel(name, 'p'), kids);
+
+  /* ---------- step 01: the cell type in context, drawn once on the monochrome grid ---------- */
+  function drawIn(paths, step) {   // lines draw themselves in, one after another
+    const items = paths.map((p, i) => { const L = p.getTotalLength ? p.getTotalLength() : 100; p.style.strokeDasharray = L; p.style.strokeDashoffset = L; return { p, L, i }; });
+    return {
+      play() { items.forEach(({ p, i }) => { p.style.transition = `stroke-dashoffset ${still() ? 0 : 900}ms ease-in-out ${still() ? 0 : i * (step || 160)}ms`; p.style.strokeDashoffset = 0; }); },
+      final() { items.forEach(({ p }) => { p.style.transition = 'none'; p.style.strokeDashoffset = 0; }); },
+    };
+  }
+  function introVisual(cs) {
+    const cream = css('--cream', '#FBE9CF'), muted = css('--muted', '#A8A29A');
+    const cell = cellOf(list(cs.views)[0].cellType), col = colourOf(cell);
+    const svg = s('svg', { class: 'vdiagram', viewBox: '0 0 600 480', preserveAspectRatio: 'xMidYMid meet', role: 'img', 'aria-label': cs.plainTitle });
+    const grid = s('g');
+    for (let x = 40; x < 600; x += 40) grid.append(s('line', { x1: x, y1: 0, x2: x, y2: 480, stroke: cream, 'stroke-opacity': 0.06 }));
+    for (let y = 40; y < 480; y += 40) grid.append(s('line', { x1: 0, y1: y, x2: 600, y2: y, stroke: cream, 'stroke-opacity': 0.06 }));
+    svg.append(grid);
+    const line = (d, o, w, c) => s('path', { d, fill: 'none', stroke: c || cream, 'stroke-opacity': o, 'stroke-width': w || 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+    const soma = (x, y, r, filled, c) => s('circle', { cx: x, cy: y, r, fill: filled ? (c || col) : 'none', stroke: filled ? (c || col) : cream, 'stroke-opacity': filled ? 1 : 0.5, 'stroke-width': 2 });
+    const anim = [];
+    if (cs.id === 'sst') {
+      // a small network. Two Sst cells (filled) send short "stop" links (a line ending in a bar) to other neurons (outlines).
+      const N = [[120, 110], [300, 70], [470, 120], [90, 290], [250, 250], [400, 270], [520, 330], [180, 410], [360, 410]];
+      const sstAt = [[250, 250], [400, 270]];
+      const edges = [[0, 4], [1, 4], [4, 7], [2, 5], [5, 8], [3, 4], [6, 5]];
+      const base = s('g');
+      edges.forEach(([a, b]) => base.append(line(`M${N[a][0]} ${N[a][1]} L${N[b][0]} ${N[b][1]}`, 0.18, 1.5)));
+      N.forEach((p) => { if (!sstAt.some((q) => q[0] === p[0] && q[1] === p[1])) base.append(soma(p[0], p[1], 13, false)); });
+      svg.append(base);
+      const stops = [];
+      const targets = { 0: [[300, 70], [90, 290], [180, 410]], 1: [[470, 120], [520, 330], [360, 410]] };
+      sstAt.forEach((sp, k) => targets[k].forEach(([tx, ty]) => {
+        const a = Math.atan2(ty - sp[1], tx - sp[0]), ex = tx - Math.cos(a) * 20, ey = ty - Math.sin(a) * 20, nx = -Math.sin(a) * 9, ny = Math.cos(a) * 9;
+        const l1 = line(`M${sp[0] + Math.cos(a) * 16} ${sp[1] + Math.sin(a) * 16} L${ex} ${ey}`, 1, 2.5, col); const bar = line(`M${ex - nx} ${ey - ny} L${ex + nx} ${ey + ny}`, 1, 3.5, col);
+        svg.append(l1, bar); stops.push(l1, bar);
+      }));
+      sstAt.forEach((p) => svg.append(soma(p[0], p[1], 16, true)));
+      anim.push(drawIn(stops, 110));
+    } else if (cs.id === 'microglia') {
+      // branching immune cells among neurons, their branches extending
+      [[110, 120], [480, 100], [300, 250], [120, 380], [500, 350]].forEach((p) => svg.append(soma(p[0], p[1], 14, false)));
+      const branches = [];
+      [[190, 130, 0.2], [420, 300, 2.9], [150, 400, -0.7]].forEach(([x, y, rot]) => {
+        const g = s('g', { transform: `translate(${x} ${y}) rotate(${rot * 57.3})` });
+        const arms = [['M0 0 C30 -20 60 -30 95 -28 M60 -30 C75 -50 95 -62 118 -66 M95 -28 C115 -26 128 -14 140 -2', 2.4], ['M0 0 C-30 -18 -60 -26 -92 -22 M-60 -26 C-78 -44 -98 -50 -120 -54', 2.4], ['M0 0 C10 34 -4 64 -22 92 M-6 60 C-26 70 -44 84 -58 104', 2.4], ['M0 0 C40 24 72 28 104 20 M72 28 C86 44 98 62 102 84', 2.4]];
+        arms.forEach(([d, w]) => { const p = line(d, 1, w, col); g.append(p); branches.push(p); });
+        g.append(s('circle', { cx: 0, cy: 0, r: 11, fill: col }));
+        svg.append(g);
+      });
+      anim.push(drawIn(branches, 260));
+    } else {
+      // a slice of cortex in layers; upper-layer neurons send long links sideways
+      const names6 = 6, top = 70, bandH = 62;
+      for (let i = 0; i <= names6; i += 1) svg.append(s('line', { x1: 40, y1: top + i * bandH, x2: 560, y2: top + i * bandH, stroke: cream, 'stroke-opacity': 0.22, 'stroke-dasharray': '2 6' }));
+      const lower = [[110, 255], [200, 300], [300, 270], [400, 320], [500, 280], [160, 360], [330, 395], [450, 410]];
+      lower.forEach((p) => svg.append(soma(p[0], p[1], 10, false)));
+      const links = [];
+      [[70, 100], [250, 100], [110, 156], [320, 156]].forEach(([x, y]) => {
+        const l = line(`M${x} ${y} L${x + 16} ${y} C${x + 70} ${y - 12} ${x + 120} ${y + 12} ${x + 190} ${y}`, 1, 2.5, col); links.push(l); svg.append(l);
+      });
+      [[70, 100], [250, 100], [110, 156], [320, 156]].forEach((p) => svg.append(soma(p[0], p[1], 12, true)));
+      anim.push(drawIn(links, 300));
+    }
+    return { el: svg, play: () => anim.forEach((a) => a.play()), final: () => anim.forEach((a) => a.final()) };
+  }
+  LABSTEP[0] = function labStep1(ctx) {
+    const { cs, st } = ctx, ui = LUI(), vars = ctx.vars();
+    if (!ctx.cache.intro) { ctx.cache.intro = introVisual(cs); if (still()) ctx.cache.intro.final(); }
+    const after = () => { if (!ctx.cache.introPlayed) { ctx.cache.introPlayed = true; if (!still()) requestAnimationFrame(() => requestAnimationFrame(() => ctx.cache.intro.play())); } };
+    const I = cs.intro;
+    return {
+      vis: ctx.cache.intro.el, after,
+      read: [labBlock(ui.intro.background, h('p', {}, glossNodes(I.background, vars))), labBlock(ui.intro.known, h('p', {}, glossNodes(I.known, vars))), labBlock(ui.intro.gap, h('p', {}, glossNodes(I.gap, vars)))],
+      pill: { label: ui.pills.setAim, onclick: () => ctx.next() },
+    };
+  };
+
   function secLab(def, n) {
     const lab = LABK(), cases = list(data.caseStudies);
     const host = h('div', { class: 'labhost' });
