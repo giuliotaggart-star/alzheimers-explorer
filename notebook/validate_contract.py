@@ -303,7 +303,7 @@ LAB_SHARED = ("heading", "intro", "h0Explainer", "predictingNull", "lockWarning"
 LAB_UI = {"pills": ("setAim", "lock", "run", "discuss", "second", "next", "own"), "intro": ("background", "known", "gap"), "aims": ("aim", "h0", "h1", "up", "same", "down"),
           "methods": ("participants", "tissue", "measure", "analysis"), "check": ("label", "none", "age", "sex", "apoe", "resample"),
           "discussion": ("conclusion", "limitations", "published", "next", "checkButton", "applies", "notApplies"), "abstract": ("copy", "save"),
-          "evidence": ("label", "tooFew", "detected", "suggestive", "none"), "common": ("back", "showTable", "donors", "median"),
+          "evidence": ("label", "tooFew", "detected", "suggestive", "none"), "common": ("back", "showTable"), "readout": ("first", "last", "change", "donors", "evidence"), "arrows": ("predicted", "observed"),
           "hypothesis": ("up", "same", "down"), "trend": ("up", "same", "down"),
           "verdictWords": ("supported", "contradicted", "differenceFound", "notSupported", "consistentNotProven")}
 LAB_SKIP = {"id", "blank", "metric", "cellType", "grouping", "publishedUrl", "views", "title", "nextPreset", "applies", "correct"}
@@ -345,6 +345,8 @@ def check_lab(doc, errors, warnings):
         for key in keys:
             if not is_text(((lab.get("ui") or {}).get(group) or {}).get(key)):
                 errors.append(f"lab.ui.{group}.{key} is missing")
+    if not is_text((lab.get("ui") or {}).get("donorCard")):
+        errors.append("lab.ui.donorCard is missing")
     if len((((lab.get("ui") or {}).get("methods") or {}).get("pipeline")) or []) != 4:
         errors.append("lab.ui.methods.pipeline needs four part names")
 

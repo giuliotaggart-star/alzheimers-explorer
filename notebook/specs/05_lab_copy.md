@@ -34,6 +34,11 @@ to rest on one or two people.
 exploratoryLabel: Exploratory result
 teachingNote: This is a simplified teaching analysis. The published study used more
 advanced statistics on the same donors.
+readout labels (mono, capitals): Median {{firstGroup}} | Median {{lastGroup}} | Change |
+Donors compared | Evidence
+arrow labels: You predicted | Observed
+limit marks: Applies | Does not apply
+donor card: Donor
 abstractTitle: Your abstract
 abstractNote: Every research paper starts with a summary like this. You just wrote one.
 
@@ -87,8 +92,8 @@ conclusion.supported: This supports our hypothesis, although each donor was meas
 once, after death.
 conclusion.contradicted: This contradicts our hypothesis and suggests the opposite pattern.
 conclusion.differenceFound: We predicted no difference, so this result was unexpected.
-conclusion.notSupported: This does not support our hypothesis; a larger study would be
-needed to detect a difference this size.
+conclusion.notSupported: This does not support our hypothesis: the two groups overlapped too
+much to show a clear difference.
 conclusion.consistentNotProven: This is consistent with no difference, but does not prove
 there is none.
 

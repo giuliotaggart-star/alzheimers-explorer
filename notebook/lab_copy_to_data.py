@@ -45,10 +45,16 @@ invs = {inv_parts[i]: inv_parts[i + 1] for i in range(1, len(inv_parts), 2)}
 
 # ---- shared wording
 SHARED_KEYS = ["heading", "intro", "stepNames", "h0Explainer", "predictingNull", "lockWarning", "lockedNote", "checkInvite", "lopsided", "resample",
-               "resampleExplain", "exploratoryLabel", "teachingNote", "abstractTitle", "abstractNote"]
+               "resampleExplain", "exploratoryLabel", "teachingNote", "readout labels (mono, capitals)", "arrow labels", "limit marks", "donor card",
+               "abstractTitle", "abstractNote"]
 head = shared_part.split("Methods paragraphs shared by all three")[0]
 sh = {k: clean("lab." + k, v) for k, v in split_blocks(head.split("\n"), SHARED_KEYS).items()}
 sh["stepNames"] = [x.strip() for x in sh["stepNames"].split("|")]
+pipes = lambda k: [x.strip() for x in sh.pop(k).split("|")]
+READOUT = pipes("readout labels (mono, capitals)")   # Median {{firstGroup}} | Median {{lastGroup}} | Change | Donors compared | Evidence
+ARROWS = pipes("arrow labels")                       # You predicted | Observed
+MARKS = pipes("limit marks")                         # Applies | Does not apply
+DONOR_CARD = sh.pop("donor card")
 
 mpart = shared_part.split("Methods paragraphs shared by all three")[1].split("Methods check (same for all three):")[0]
 methods_shared = {k: clean("methods." + k, v) for k, v in split_blocks(mpart.split("\n"), ["participants", "tissue", "analysis"]).items()}
@@ -170,10 +176,13 @@ lab_new["ui"] = {
     "aims": {"aim": "Aim", "h0": "Null hypothesis", "h1": "Your hypothesis", "up": "Higher", "same": "No difference", "down": "Lower"},
     "methods": {"participants": "Participants", "tissue": "Tissue", "measure": "Measure", "analysis": "Analysis", "pipeline": ["Donors", "Tissue", "Nuclei", "One value per donor"]},
     "check": {"label": "Check", "none": "None", "age": "Age band", "sex": "Sex", "apoe": "APOE4", "resample": "Resample"},
-    "discussion": {"conclusion": "Your conclusion", "limitations": "Limitations", "published": "The published study", "next": "Next question", "checkButton": "Check", "applies": "Applies", "notApplies": "Does not apply"},
+    "discussion": {"conclusion": "Your conclusion", "limitations": "Limitations", "published": "The published study", "next": "Next question", "checkButton": "Check", "applies": MARKS[0], "notApplies": MARKS[1]},
     "abstract": {"copy": "Copy", "save": "Save to my findings"},
-    "evidence": {"label": "Evidence", "tooFew": "Too few donors", "detected": "Difference detected", "suggestive": "Suggestive", "none": "No clear difference"},
-    "common": {"back": "Back", "showTable": "Show as table", "donors": "Donors", "median": "Median"},
+    "evidence": {"label": READOUT[4], "tooFew": "Too few donors", "detected": "Difference detected", "suggestive": "Suggestive", "none": "No clear difference"},
+    "common": {"back": "Back", "showTable": "Show as table"},
+    "readout": {"first": READOUT[0], "last": READOUT[1], "change": READOUT[2], "donors": READOUT[3], "evidence": READOUT[4]},
+    "arrows": {"predicted": ARROWS[0], "observed": ARROWS[1]},
+    "donorCard": DONOR_CARD,
     "hypothesis": {"up": "higher", "same": "no different", "down": "lower"},
     "trend": {"up": "higher", "same": "about the same", "down": "lower"},
     "verdictWords": {"supported": "supported", "contradicted": "contradicted", "differenceFound": "difference found", "notSupported": "not supported", "consistentNotProven": "consistent, not proven"},
