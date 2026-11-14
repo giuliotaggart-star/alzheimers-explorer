@@ -23,6 +23,19 @@ CELLS = {
     "l2-3-it": ("subclass", "L2/3 IT"),
     "l5-it": ("subclass", "L5 IT"),
 }
+# SEA-AD's own Class label for each Subclass. The extracts keep Subclass but not Class, so Class is read off this table. It was checked against
+# one full donor object: every one of the 24 subclasses sits wholly in one class, and the class totals match the file (1,413 / 6,470 / 1,216 nuclei).
+CLASS_OF = {
+    **{s: "Neuronal: GABAergic" for s in ["Chandelier", "Lamp5", "Lamp5 Lhx6", "Pax6", "Pvalb", "Sncg", "Sst", "Sst Chodl", "Vip"]},
+    **{s: "Neuronal: Glutamatergic" for s in ["L2/3 IT", "L4 IT", "L5 ET", "L5 IT", "L5/6 NP", "L6 CT", "L6 IT", "L6 IT Car3", "L6b"]},
+    **{s: "Non-neuronal and Non-neural" for s in ["Astrocyte", "Endothelial", "Immune", "OPC", "Oligodendrocyte", "VLMC & Perivascular"]},
+}
+# each site cell type's subclass, to find its class; neuronal types are shown as a share of neurons, the rest as a share of non-neuronal cells
+CELL_SUBCLASS = {"sst": "Sst", "microglia-pvm": "Immune", "oligodendrocyte": "Oligodendrocyte", "astrocyte": "Astrocyte", "l2-3-it": "L2/3 IT", "l5-it": "L5 IT"}
+IS_NEURONAL = {ct: CLASS_OF[sc].startswith("Neuronal") for ct, sc in CELL_SUBCLASS.items()}
+SHARE_METRIC = lambda ct: "share-neurons" if IS_NEURONAL[ct] else "share-nonneuronal"
+AGE_BANDS = [("65–77", 0, 77), ("78–89", 78, 89), ("90+", 90, 200)]
+age_band = lambda a: next(n for n, lo, hi in AGE_BANDS if lo <= a <= hi)
 GENE_CELLS = {"TREM2": ["microglia-pvm"], "C1QA": ["microglia-pvm"], "APOE": ["microglia-pvm", "astrocyte"],
               "GAD1": ["sst"], "MBP": ["oligodendrocyte"]}
 
@@ -45,7 +58,7 @@ for i, r in meta.iterrows():
     did = f"D{i + 1:02d}"; ids[r["Donor ID"]] = did
     braak = str(r["Braak"]).replace("Braak ", "")
     donors.append({
-        "id": did, "age": int(r["Age at Death"]), "sex": r["Sex"],
+        "id": did, "age": age_band(int(r["Age at Death"])), "sex": r["Sex"],
         "apoe4": "APOE4 carrier" if "4" in str(r["APOE Genotype"]) else "No APOE4",
         "adnc": r["Overall AD neuropathological Change"], "braak": braak, "cognitive": r["Cognitive Status"],
     })
@@ -61,15 +74,20 @@ if small:
 rows = {}
 for did_raw in meta["Donor ID"]:
     df = frames[did_raw]; n_all = len(df); tot = {}
+    unknown = set(df["subclass"]) - set(CLASS_OF)
+    assert not unknown, f"subclass not in the class table: {unknown}"
+    is_neuron = df["subclass"].map(CLASS_OF).str.startswith("Neuronal")
+    n_neuron, n_non = int(is_neuron.sum()), int((~is_neuron).sum())
     for ct, (kind, val) in CELLS.items():
         sub = df[select(df, kind, val)]
-        tot[ct] = {"n": len(sub), "pct": 100 * len(sub) / n_all, "umis": sub["umis"].sum(),
+        denom = n_neuron if IS_NEURONAL[ct] else n_non
+        tot[ct] = {"n": len(sub), "pct": 100 * len(sub) / denom, "umis": sub["umis"].sum(),
                    **{g: sub[g].sum() for g in GENES}}
     rows[did_raw] = (n_all, tot)
 
 series = []
 for ct in CELLS:
-    series.append({"metric": "abundance", "cellType": ct,
+    series.append({"metric": SHARE_METRIC(ct), "cellType": ct,
                    "values": [round(rows[d][1][ct]["pct"], 3) for d in meta["Donor ID"]]})
 for g, cts in GENE_CELLS.items():
     for ct in cts:
@@ -83,6 +101,8 @@ d = json.load(open(OUT))
 BEFORE = json.loads(json.dumps(d))
 DATA_KEYS = {"meta", "donors", "groupings", "cellTypes", "metrics", "series", "confounders"}
 old = {(s["metric"], s["cellType"]): s["values"] for s in d["series"]}
+for (m, ct), v in list(old.items()):
+    if m == "abundance": old.setdefault((SHARE_METRIC(ct), ct), v)
 oldd = d["donors"]
 for x in oldd:   # the placeholder donors predate the bands: derive theirs from the stage, for the old-vs-new comparison only
     x.setdefault("braakBand", next((n for n, st in BANDS if x.get("braak") in st), None))
@@ -93,6 +113,20 @@ for g in d["groupings"]:
     if g["id"] == "braak":
         g["key"] = "braakBand"
         g["order"] = [name for name, _ in BANDS]
+shares = [
+    {"id": "share-neurons", "label": "Share of neurons", "plainLabel": "Share of neurons", "unit": "% of neurons", "decimals": 1},
+    {"id": "share-nonneuronal", "label": "Share of non-neuronal cells", "plainLabel": "Share of non-neuronal cells", "unit": "% of non-neuronal cells", "decimals": 1},
+]
+d["metrics"] = shares + [m for m in d["metrics"] if m["id"] not in ("abundance", "share-neurons", "share-nonneuronal")]
+# the simulations' views named the old "abundance" metric: point each at its cell type's share metric (the only change to caseStudies)
+for cs in d["caseStudies"]:
+    for v in cs["views"]:
+        if v["metric"] in ("abundance", "share-neurons", "share-nonneuronal"):
+            v["metric"] = SHARE_METRIC(v["cellType"])
+# donor age is stored and shown as a band, so the age split has no numeric bins
+for c in d["confounders"]:
+    if c["id"] == "age":
+        c.pop("bins", None); c["label"] = "Donor age"
 for m in d["metrics"]:
     if m["id"] in GENES:
         m["unit"] = "counts per million"
@@ -108,7 +142,9 @@ d["meta"]["provenance"] = {
     "donorMetadata": {"file": "MTG/RNAseq/Supplementary Information/Supplementary Table 1.xlsx", "bytes": os.path.getsize(f"{RAW}/Supplementary_Table_1.xlsx")},
     "expressionFiles": {"pattern": "MTG/RNAseq/donors_objects/<donor>_SEAAD_MTG_RNAseq_final-nuclei.2026-06-22.h5ad",
                         "count": int(len(files)), "totalBytes": int(files["bytes"].sum())},
-    "method": "Raw UMI counts (layers/UMIs) summed per donor per cell type, divided by that donor's total UMIs in the same cell type, times one million. Abundance is the cell type's share of the donor's nuclei. One value per donor; no statistics on single cells.",
+    "method": "Raw UMI counts (layers/UMIs) summed per donor per cell type, divided by that donor's total UMIs in the same cell type, times one million. Cell-type share: a neuronal type (Sst, L2/3 IT, L5 IT) as a percentage of that donor's neuronal nuclei, a non-neuronal type (microglia-PVM, oligodendrocyte, astrocyte) as a percentage of that donor's non-neuronal nuclei, split by SEA-AD's own Class label. Age is stored as a band (65–77, 78–89, 90+). One value per donor; no statistics on single cells.",
+    "nucleiUsed": int(cells_total),
+    "nucleiNote": "Every nucleus in the 84 donors' final-nuclei objects is counted: all of them feed the neuron and non-neuronal denominators.",
     "minCellsForGene": MIN_CELLS,
 }
 
@@ -133,6 +169,11 @@ for cs in d["caseStudies"]:
         do = cd(old[key], [x[gk["key"]] for x in oldd], gk["order"], mask if not cs.get("filter") else [x[cs["filter"]["key"]] in cs["filter"]["values"] for x in oldd], enforce=False)
         report.append((cs["id"], v["metric"], v["cellType"], gk["id"], do[0], dn[0], dn[1], dn[2]))
 changed = {k for k in set(d) | set(BEFORE) if d.get(k) != BEFORE.get(k)}
+# the one allowed change outside the data keys: the metric id inside each simulation view (abundance -> its share metric)
+if "caseStudies" in changed:
+    strip = lambda cs: [{**c, "views": [{k: v for k, v in x.items() if k != "metric"} for x in c["views"]]} for c in cs]
+    assert strip(d["caseStudies"]) == strip(BEFORE["caseStudies"]), "caseStudies changed by more than the view metric ids"
+    changed.discard("caseStudies")
 assert changed <= DATA_KEYS, f"build_data.py would change copy keys: {sorted(changed - DATA_KEYS)}"
 print("keys changed:", sorted(changed))
 json.dump(d, open(OUT, "w"), indent=1, ensure_ascii=False)

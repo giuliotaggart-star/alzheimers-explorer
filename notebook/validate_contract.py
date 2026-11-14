@@ -353,7 +353,7 @@ def writing(doc):
             out.append(f"{path}: has an emoji")
 
     # gene names stay out of headings and buttons
-    genes = [m.get("id") for m in doc.get("metrics") or [] if m.get("id") and m.get("id") != "abundance" and m["id"].isupper()]
+    genes = [m.get("id") for m in doc.get("metrics") or [] if m.get("id") and not m["id"].startswith("share-") and m["id"].isupper()]
     for path, text in flat:
         leaf = re.sub(r"\[\d+\]$", "", path).rsplit(".", 1)[-1]
         if HEADING_KEY.search(leaf) or leaf in ("question",) and path.startswith("hero"):

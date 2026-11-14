@@ -2,7 +2,7 @@
 
 A free site for UK A-level Biology students. It starts from a question about dementia, takes them through a six-statement poll, a short explanation of how dementia and Alzheimer's disease differ, five guided simulations on donor-level brain-cell data, and their own question to explore, then points to an optional essay prize.
 
-> **Status: built on placeholder data.** Every number in `data/seaad-mtg.json` is made up, and text marked `PLACEHOLDER` is waiting for a subject expert. There is no banner. Instead: (1) the footer carries `footer.buildNote` while `meta.PLACEHOLDER` is true; (2) open any page with `#check` on the end of the address (for example `index.html#check`) and every piece of text still saying `PLACEHOLDER` is outlined, with a count in the corner; (3) the checker keeps warning. **Do not send the link to students until `meta.PLACEHOLDER` is gone from the data file, and run the checker before every push.**
+> **Status: real data, unfinished prose.** The donors, series and units in `data/seaad-mtg.json` now come from the public SEA-AD middle temporal gyrus files (see `meta.provenance` and `notebook/build_report.md`). Text marked `PLACEHOLDER` is still waiting for a subject expert, and the explain lines wait for the real results. There is no banner. Instead: (1) the footer carries `footer.buildNote` while `meta.PLACEHOLDER` is true; (2) open any page with `#check` on the end of the address (for example `index.html#check`) and every piece of text still saying `PLACEHOLDER` is outlined, with a count in the corner; (3) the checker keeps warning. **Do not send the link to students until `meta.PLACEHOLDER` is gone from the data file, and run the checker before every push.**
 
 ## The journey
 
@@ -56,9 +56,9 @@ Runs the 18 v5 acceptance checks except Lighthouse at 390, 820 and 1440 px (need
 
 | Key | What it holds |
 |---|---|
-| `donors[]` | One record per donor: `id`, plus whatever the groupings and confounders use (`adnc`, `braak`, `cognitive`, `age`, `sex`, `apoe4`). No names, no dates of birth |
+| `donors[]` | One record per donor: `id`, plus whatever the groupings and confounders use (`adnc`, `braak`, `cognitive`, `age` as a band (65–77, 78–89, 90+), `sex`, `apoe4`). No names, no dates of birth, no exact ages |
 | `groupings[]` | What donors can be split across: `key` (a donor field), `label`, `plainLabel`, `order` |
-| `confounders[]` | What step 3 can stratify by: `key`, `label`, optional `bins` for numbers such as age |
+| `confounders[]` | What step 3 can stratify by: `key`, `label`, optional `bins` for numeric fields (age is stored as bands, so it needs none) |
 | `cellTypes[]`, `metrics[]` | Labels, A-level labels, colours; each metric has a `unit` and `decimals` |
 | `series[]` | The numbers: `{metric, cellType, values}` where `values` lines up one to one with `donors` |
 | `caseStudies[]` | The five simulations: which series, which grouping, the prediction question, the takeaway passage, `explain` (three lines) and `curious` (p-value, method notes) |
@@ -67,11 +67,8 @@ Runs the 18 v5 acceptance checks except Lighthouse at 390, 820 and 1440 px (need
 
 ## What is left to fill in
 
-- [ ] Run the real analysis and replace `donors` and `series` (see `notebook/README.md`)
-- [ ] `metrics[].unit` for gene activity (still "PLACEHOLDER units")
 - [ ] `poll.items[].benchmark`: check each percentage against the results table in Hassan et al. (2026); then tidy `poll.benchmarkSource`
 - [ ] v5: download the film to `assets/video/data-journey.mp4`, run `tools/prepare-video.sh`, check caption timings
-- [ ] v5: `meta.cellsTotal`: the cell count for the MTG from the paper (Allen pages give 1.4 million and 3.4 million)
 - [ ] v5: `hero.tagline` (or approve the default)
 - [ ] v5: `explain.look/shows/matters` for each case study and `explore.explain.matters`, from the real results; `curious.pValue` and notes
 - [ ] v5: `video.transcript` (four plain sentences); fill `glossary`; fix the `writing:` lines the checker prints
