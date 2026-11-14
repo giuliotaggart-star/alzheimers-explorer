@@ -14,7 +14,7 @@ TOKENS = {
     "prizeValue", "wordsMin", "wordsMax", "donorTotal", "cellsTotal", "deadline",
     "metricLabel", "cellLabel", "groupingLabel", "unit", "firstGroup", "lastGroup", "medianFirst", "medianLast",
     "nDonors", "trend", "prediction", "donorId", "value", "age", "sex", "n",
-    "nFirst", "nLast", "medianFirstShort", "medianLastShort", "metricLower", "groupingShort", "foldTimes", "foldPct", "diffMedians", "minDonors",
+    "nFirst", "nLast", "pValue", "held", "hypothesis", "foldWords", "group", "kind", "variable", "measurePhrase", "medianFirstShort", "medianLastShort", "metricLower", "groupingShort", "foldTimes", "foldPct", "diffMedians", "minDonors",
     "answered", "total", "score", "count", "target", "src",
 }
 SECTION_IDS = {"question", "video", "poll", "pivot", "lab", "explore", "further"}
@@ -235,6 +235,7 @@ def check(doc):
 
     check_video(doc, errors, warnings)
     check_explain(doc, errors, warnings)
+    check_lab(doc, errors, warnings)
     check_glossary(doc, errors, warnings)
 
     placeholders = 0
@@ -296,9 +297,112 @@ def check_video(doc, errors, warnings):
                 errors.append(f"{where}: token {{{{{name}}}}} is not one the data section can use (donorTotal, cellsTotal)")
 
 
+LAB_ALLOWED_DIGITS = ("L2/3", "TREM2", "0.05", "200")
+LAB_SHARED = ("heading", "intro", "h0Explainer", "predictingNull", "lockWarning", "lockedNote", "checkInvite", "lopsided", "resample", "resampleExplain",
+              "exploratoryLabel", "teachingNote", "abstractTitle", "abstractNote")
+LAB_UI = {"pills": ("setAim", "lock", "run", "discuss", "second", "next", "own"), "intro": ("background", "known", "gap"), "aims": ("aim", "h0", "h1", "up", "same", "down"),
+          "methods": ("participants", "tissue", "measure", "analysis"), "check": ("label", "none", "age", "sex", "apoe", "resample"),
+          "discussion": ("conclusion", "limitations", "published", "next", "checkButton", "applies", "notApplies"), "abstract": ("copy", "save"),
+          "evidence": ("label", "tooFew", "detected", "suggestive", "none"), "common": ("back", "showTable", "donors", "median"),
+          "hypothesis": ("up", "same", "down"), "trend": ("up", "same", "down"),
+          "verdictWords": ("supported", "contradicted", "differenceFound", "notSupported", "consistentNotProven")}
+LAB_SKIP = {"id", "blank", "metric", "cellType", "grouping", "publishedUrl", "views", "title", "nextPreset", "applies", "correct"}
+IDENT = re.compile(r"\b[A-Za-z]+\d+(?:/\d+)?\b")   # a name that happens to contain a digit (L5, L2/3, TREM2, APOE4) is not a typed number
+
+
+def lab_strings(obj, path):
+    """Every on-screen string in a lab structure, with where it is."""
+    if isinstance(obj, str):
+        yield path, obj
+    elif isinstance(obj, dict):
+        for k, val in obj.items():
+            if k in LAB_SKIP and not isinstance(val, dict): continue
+            if k == "correct" : continue
+            yield from lab_strings(val, f"{path}.{k}")
+    elif isinstance(obj, list):
+        for i, val in enumerate(obj):
+            yield from lab_strings(val, f"{path}[{i}]")
+
+
+def check_lab(doc, errors, warnings):
+    """Section 005: three investigations, each a five-step study (introduction, aims, methods, results, discussion)."""
+    lab = doc.get("lab") or {}
+    cases = doc.get("caseStudies") or []
+    if [c.get("id") for c in cases] != ["sst", "microglia", "layers"]:
+        errors.append(f"caseStudies: the lab has exactly three investigations, in this order: sst, microglia, layers (found {[c.get('id') for c in cases]})")
+    for key in LAB_SHARED:
+        if not is_text(lab.get(key)):
+            errors.append(f"lab.{key} is missing")
+    if not (isinstance(lab.get("stepNames"), list) and len(lab["stepNames"]) == 5 and all(is_text(x) for x in lab["stepNames"])):
+        errors.append("lab.stepNames needs five names: introduction, aims, methods, results, discussion")
+    vd = lab.get("verdicts") or {}
+    for key in ("supported", "contradicted", "differenceFound", "notSupported", "consistentNotProven"):
+        if not (is_text((vd.get(key) or {}).get("decision")) and is_text((vd.get(key) or {}).get("body"))):
+            errors.append(f"lab.verdicts.{key} needs a decision line and a body")
+    if not is_text(vd.get("notSupportedTrend")):
+        errors.append("lab.verdicts.notSupportedTrend is missing")
+    for group, keys in LAB_UI.items():
+        for key in keys:
+            if not is_text(((lab.get("ui") or {}).get(group) or {}).get(key)):
+                errors.append(f"lab.ui.{group}.{key} is missing")
+    if len((((lab.get("ui") or {}).get("methods") or {}).get("pipeline")) or []) != 4:
+        errors.append("lab.ui.methods.pipeline needs four part names")
+
+    def need(where, obj, keys):
+        for k in keys:
+            if not is_text((obj or {}).get(k)):
+                errors.append(f"{where}.{k} is missing")
+    for i, cs in enumerate(cases):
+        at = f"caseStudies[{i}]"
+        need(at, cs, ("plainTitle", "pickerLine", "measurePhrase"))
+        need(f"{at}.intro", cs.get("intro"), ("background", "known", "gap"))
+        need(f"{at}.aims", cs.get("aims"), ("aim", "h0", "question"))
+        need(f"{at}.aims.h1", (cs.get("aims") or {}).get("h1"), ("up", "same", "down"))
+        m = cs.get("methods") or {}
+        need(f"{at}.methods", m, ("participants", "tissue", "measure", "analysis"))
+        ck = m.get("check") or {}
+        need(f"{at}.methods.check", ck, ("question", "correct", "right", "wrong"))
+        if not (isinstance(ck.get("options"), list) and len(ck["options"]) == 2 and ck.get("correct") in ck["options"]):
+            errors.append(f"{at}.methods.check: two options, and the correct one must be one of them")
+        need(f"{at}.results", cs.get("results"), ("look", "shows"))
+        if cs.get("id") == "microglia":
+            need(f"{at}.results", cs.get("results"), ("exploratory", "exploratoryShows"))
+            if len(cs.get("views") or []) != 2:
+                errors.append(f"{at}: the microglia investigation has a primary and a secondary view")
+        d = cs.get("discussion") or {}
+        need(f"{at}.discussion", d, ("published", "publishedUrl", "next"))
+        parts = (d.get("claim") or {}).get("parts") or []
+        blanks = [p for p in parts if isinstance(p, dict)]
+        if not blanks or not any(isinstance(p, str) for p in parts):
+            errors.append(f"{at}.discussion.claim.parts: needs text and blanks")
+        for b in blanks:
+            if not (isinstance(b.get("options"), list) and b.get("correct") in b["options"] and is_text(b.get("right")) and is_text(b.get("wrong"))):
+                errors.append(f"{at}.discussion.claim blank {b.get('blank')}: needs options, a correct one, right and wrong feedback")
+        lm = d.get("limits") or {}
+        opts = lm.get("options") or []
+        if len(opts) != 4 or [o.get("applies") for o in opts] != lm.get("correct"):
+            errors.append(f"{at}.discussion.limits: four options, with a correct[] that matches each option's applies")
+        for j, o in enumerate(opts):
+            if not (is_text(o.get("statement")) and is_text(o.get("reason")) and isinstance(o.get("applies"), bool)):
+                errors.append(f"{at}.discussion.limits.options[{j}]: needs statement, applies and reason")
+        if not isinstance((d.get("nextPreset") or {}).get("cellType"), str):
+            errors.append(f"{at}.discussion.nextPreset: needs the Solo explore dials")
+        ab = cs.get("abstract") or {}
+        need(f"{at}.abstract", ab, ("background", "aim", "result"))
+        need(f"{at}.abstract.conclusion", ab.get("conclusion"), ("supported", "contradicted", "differenceFound", "notSupported", "consistentNotProven"))
+    # no number is ever typed into lab wording: it comes from the data through a token
+    for path, text in list(lab_strings(cases, "caseStudies")) + [p for k in LAB_SHARED + ("verdicts", "ui") for p in lab_strings(lab.get(k), f"lab.{k}")]:
+        rest = TOKEN.sub("", text)
+        for ok in LAB_ALLOWED_DIGITS:
+            rest = rest.replace(ok, "")
+        rest = IDENT.sub("", rest)
+        if re.search(r"\d", rest):
+            errors.append(f"{path}: a number is typed into the wording ({text[:50]!r}). Use a token; only L2/3, TREM2, 0.05 and 200 may be typed")
+
+
 def check_explain(doc, errors, warnings):
     """Every chart carries three lines: what you are looking at, what it shows, why it matters."""
-    targets = [(f"caseStudies[{i}]", cs) for i, cs in enumerate(doc.get("caseStudies") or [])]
+    targets = []
     if doc.get("explore") is not None:
         targets.append(("explore", doc["explore"]))
     for where, owner in targets:
@@ -386,7 +490,6 @@ def writing(doc):
         "the data (one step)": max((words(st.get("caption") or "") for st in doc.get("dataSteps") or []), default=0) + words(((doc.get("video") or {}).get("footnote")) or ""),
         "poll": words(poll.get("framing") or "") + longest(i.get("statement") for i in poll.get("items") or []),
         "what dementia is (one screen)": max((words(i.get("headline") or "") + words(i.get("body") or "") for i in doc.get("insights") or []), default=0),
-        "lab (step 1)": words(lab.get("intro") or "") + longest(c.get("brief") for c in cases) + longest((c.get("predict") or {}).get("question") for c in cases),
         "explore": words(ex.get("intro") or "") + sum(words(p.get("blurb") or "") for p in lab.get("launchpads") or []),
         "take it further": words(((fur.get("prize") or {}).get("body")) or "") + words(((fur.get("prize") or {}).get("heading")) or "") + sum(words(d.get("line") or "") for d in fur.get("doors") or []),
     }

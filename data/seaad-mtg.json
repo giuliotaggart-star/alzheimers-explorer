@@ -147,11 +147,7 @@
   "scoreText": "{{score}} of {{total}}"
  },
  "lab": {
-  "heading": "Pick a case to run",
-  "intro": "Five guided simulations. Each one asks you to predict, look, test and conclude.",
-  "dotNote": "1 dot = 1 donor. The thick line is the median. The box shows the middle half of donors (the IQR).",
   "donorTitle": "Donor {{donorId}}: {{value}}. Age {{age}}, {{sex}}.",
-  "exportLabel": "Save this chart",
   "tableColumns": {
    "group": "Group",
    "n": "Donors",
@@ -159,65 +155,12 @@
    "iqr": "Interquartile range"
   },
   "nLabel": "n = {{n}}",
-  "trendWords": {
-   "up": "higher",
-   "down": "lower",
+  "foldWords": {
+   "higher": "about {{foldTimes}} times higher",
+   "lower": "about {{foldPct}}% lower",
    "same": "about the same"
   },
-  "cheats": [
-   {
-    "title": "Correlation is not causation",
-    "body": "Two things moving together does not mean one causes the other."
-   },
-   {
-    "title": "Sample size",
-    "body": "Check the n under each group. Few donors means a shaky pattern."
-   },
-   {
-    "title": "Confounders",
-    "body": "Age, sex or genes could explain a difference too. Split the data and see if the pattern holds."
-   },
-   {
-    "title": "Post-mortem tissue",
-    "body": "Each brain is measured once, after death. You never see one person change over time."
-   },
-   {
-    "title": "mRNA is not protein",
-    "body": "More mRNA often means more protein, but not always."
-   }
-  ],
-  "stepLabels": [
-   "Predict",
-   "Observe baseline run",
-   "Stress-test confounders",
-   "University takeaway"
-  ],
-  "predictSkip": "Skip the prediction",
-  "predictSaved": "Prediction locked in: {{prediction}}.",
-  "observeMatch": "The median is {{trend}} in the last group than the first. That matches your prediction.",
-  "observeMiss": "The median is {{trend}} in the last group than the first. You predicted {{prediction}}. A wrong prediction is useful: it shows what to look at again.",
-  "observeNoPrediction": "The median is {{trend}} in the last group than the first.",
-  "observeStats": "Median in {{firstGroup}}: {{medianFirst}}. Median in {{lastGroup}}: {{medianLast}}.",
-  "stressIntro": "Groups can differ in more than disease stage. Pick a variable and split every group by it. Does the pattern survive?",
-  "stressNone": "No split",
-  "stressCountsHeading": "How the donors fall across groups",
-  "stressCountsNote": "If one column is mostly one kind of donor, that variable is tangled up with the groups.",
-  "takeawayClaimLabel": "A claim you could defend",
-  "takeawayLimitLabel": "A limitation you must state",
-  "nextLabel": "Next step",
-  "backLabel": "Back",
-  "builder": {
-   "lead": "Show me how",
-   "mid1": "changes across",
-   "mid2": "in",
-   "end": "."
-  },
-  "statsHeading": "Summary for your notes",
-  "snapshotLabel": "Generate research snapshot card",
-  "snapshotTitle": "Research snapshot",
-  "snapshotQuestion": "{{cellLabel}}: {{metricLower}}, by {{groupingShort}}",
-  "snapshotDone": "Snapshot saved to your downloads.",
-  "snapshotBridge": "Turn it into a {{prizeValue}} essay entry",
+  "minDonorsPerGroup": 5,
   "launchpads": [
    {
     "id": "inflammation",
@@ -244,14 +187,18 @@
     "grouping": "cognitive"
    }
   ],
-  "stepOfLabel": "Step {{n}} of {{total}}",
-  "toExplore": "Try your own question",
-  "explainLabels": {
-   "look": "What you’re looking at",
-   "shows": "What it shows",
-   "matters": "Why it matters"
+  "builder": {
+   "lead": "Show me how",
+   "mid1": "changes across",
+   "mid2": "in",
+   "end": "."
   },
-  "curiousLabel": "For the curious",
+  "snapshotLabel": "Generate research snapshot card",
+  "snapshotTitle": "Research snapshot",
+  "snapshotQuestion": "{{cellLabel}}: {{metricLower}}, by {{groupingShort}}",
+  "snapshotDone": "Snapshot saved to your downloads.",
+  "snapshotBridge": "Turn it into a {{prizeValue}} essay entry",
+  "exportLabel": "Save this chart",
   "effectLabel": "{{lastGroup}} compared with {{firstGroup}}",
   "effectNote": "Median {{medianLastShort}} in {{lastGroup}}, {{medianFirstShort}} in {{firstGroup}}.",
   "effectWords": {
@@ -260,28 +207,172 @@
    "large": "A large difference",
    "none": "Almost no difference"
   },
-  "pValueLabel": "Adjusted p-value",
-  "moreLabel": "More",
-  "chooseLabel": "Pick a simulation",
-  "modelHeading": "A model answer",
-  "minDonorsPerGroup": 5,
   "tooFewLabel": "Too few donors to compare",
   "tooFewNote": "A group needs at least {{minDonors}} donors before we compare it. The dots are still shown.",
   "dLabel": "Effect size (Cohen’s d)",
   "dNote": "Between {{firstGroup}} and {{lastGroup}}, in standard deviations (the typical spread between donors).",
   "effectUnit": "SD",
-  "foldWords": {
-   "higher": "about {{foldTimes}} times higher",
-   "lower": "about {{foldPct}}% lower",
-   "same": "about the same"
-  },
   "noRatioLabel": "Not a fair ratio",
   "noRatioNote": "The middle value in {{firstGroup}} is zero, so a ratio would mean nothing. The dots are still shown.",
   "uLabel": "Mann–Whitney U",
   "uPLabel": "p-value (two-sided, approximate, not adjusted for other comparisons)",
   "uNote": "A rank test on donor values: {{firstGroup}} against {{lastGroup}}.",
   "sizesLabel": "Donors in each group",
-  "sizesNote": "{{nFirst}} in {{firstGroup}}, {{nLast}} in {{lastGroup}}."
+  "sizesNote": "{{nFirst}} in {{firstGroup}}, {{nLast}} in {{lastGroup}}.",
+  "dotNote": "1 dot = 1 donor. The thick line is the median. The box shows the middle half of donors (the IQR).",
+  "statsHeading": "Summary for your notes",
+  "explainLabels": {
+   "look": "What you’re looking at",
+   "shows": "What it shows",
+   "matters": "Why it matters"
+  },
+  "curiousLabel": "For the curious",
+  "toExplore": "Try your own question",
+  "trendWords": {
+   "up": "higher",
+   "down": "lower",
+   "same": "about the same"
+  },
+  "pValueLabel": "Adjusted p-value",
+  "stepLabels": [
+   "Predict",
+   "Observe baseline run",
+   "Stress-test confounders",
+   "University takeaway"
+  ],
+  "chooseLabel": "Pick a simulation",
+  "moreLabel": "More",
+  "heading": "Run a real investigation",
+  "intro": "Three questions. Real donors. You set the hypothesis, then the data answers.",
+  "stepNames": [
+   "Introduction",
+   "Aims",
+   "Methods",
+   "Results",
+   "Discussion"
+  ],
+  "h0Explainer": "The starting assumption that there is no difference. The data has to give us a reason to drop it.",
+  "predictingNull": "You are predicting the null hypothesis.",
+  "lockWarning": "Choose a hypothesis first",
+  "lockedNote": "Locked. A hypothesis chosen after seeing the data is not a test.",
+  "checkInvite": "Good researchers try to break their own result.",
+  "lopsided": "Most donors in {{group}} are {{kind}}. {{variable}} and pathology are tangled together here.",
+  "resample": "The direction held in {{held}} of 200 reshuffles.",
+  "resampleExplain": "If a pattern survives when donors are redrawn at random, it is less likely to rest on one or two people.",
+  "exploratoryLabel": "Exploratory result",
+  "teachingNote": "This is a simplified teaching analysis. The published study used more advanced statistics on the same donors.",
+  "abstractTitle": "Your abstract",
+  "abstractNote": "Every research paper starts with a summary like this. You just wrote one.",
+  "verdicts": {
+   "supported": {
+    "decision": "Reject the null hypothesis.",
+    "body": "The data support your hypothesis: the value is {{trend}} in {{lastGroup}} donors."
+   },
+   "contradicted": {
+    "decision": "Reject the null hypothesis.",
+    "body": "The data go against your hypothesis: the value is {{trend}} in {{lastGroup}} donors, the opposite of what you predicted. That is a real result, and a useful one."
+   },
+   "differenceFound": {
+    "decision": "Reject the null hypothesis.",
+    "body": "You predicted no difference, but the data show one: the value is {{trend}} in {{lastGroup}} donors."
+   },
+   "notSupported": {
+    "decision": "Cannot reject the null hypothesis.",
+    "body": "Your hypothesis is not supported by this data. The groups overlap too much to be sure there is a difference."
+   },
+   "notSupportedTrend": "The medians do lean {{trend}}, but not strongly enough to rule out chance.",
+   "consistentNotProven": {
+    "decision": "Cannot reject the null hypothesis.",
+    "body": "This is consistent with your prediction. But finding no evidence of a difference is not proof that there is none."
+   }
+  },
+  "ui": {
+   "pills": {
+    "setAim": "Set the aim",
+    "lock": "Lock my hypothesis",
+    "run": "Run the analysis",
+    "discuss": "Discuss",
+    "second": "Look at a second gene",
+    "next": "Next investigation",
+    "own": "Ask your own question"
+   },
+   "intro": {
+    "background": "Background",
+    "known": "What is known",
+    "gap": "The gap"
+   },
+   "aims": {
+    "aim": "Aim",
+    "h0": "Null hypothesis",
+    "h1": "Your hypothesis",
+    "up": "Higher",
+    "same": "No difference",
+    "down": "Lower"
+   },
+   "methods": {
+    "participants": "Participants",
+    "tissue": "Tissue",
+    "measure": "Measure",
+    "analysis": "Analysis",
+    "pipeline": [
+     "Donors",
+     "Tissue",
+     "Nuclei",
+     "One value per donor"
+    ]
+   },
+   "check": {
+    "label": "Check",
+    "none": "None",
+    "age": "Age band",
+    "sex": "Sex",
+    "apoe": "APOE4",
+    "resample": "Resample"
+   },
+   "discussion": {
+    "conclusion": "Your conclusion",
+    "limitations": "Limitations",
+    "published": "The published study",
+    "next": "Next question",
+    "checkButton": "Check",
+    "applies": "Applies",
+    "notApplies": "Does not apply"
+   },
+   "abstract": {
+    "copy": "Copy",
+    "save": "Save to my findings"
+   },
+   "evidence": {
+    "label": "Evidence",
+    "tooFew": "Too few donors",
+    "detected": "Difference detected",
+    "suggestive": "Suggestive",
+    "none": "No clear difference"
+   },
+   "common": {
+    "back": "Back",
+    "showTable": "Show as table",
+    "donors": "Donors",
+    "median": "Median"
+   },
+   "hypothesis": {
+    "up": "higher",
+    "same": "no different",
+    "down": "lower"
+   },
+   "trend": {
+    "up": "higher",
+    "same": "about the same",
+    "down": "lower"
+   },
+   "verdictWords": {
+    "supported": "supported",
+    "contradicted": "contradicted",
+    "differenceFound": "difference found",
+    "notSupported": "not supported",
+    "consistentNotProven": "consistent, not proven"
+   }
+  }
  },
  "glossary": [
   {
@@ -2395,479 +2486,394 @@
   {
    "id": "sst",
    "title": "Sst inhibitory interneurons",
-   "plainTitle": "GABA inhibitory neurons",
-   "brief": "PLACEHOLDER two sentences setting up the question. A subject expert writes this.",
+   "plainTitle": "Neurons that calm the network",
+   "pickerLine": "Do these neurons become rarer as Alzheimer’s pathology builds up?",
+   "measurePhrase": "the share of neurons that are Sst neurons",
    "views": [
     {
      "metric": "share-neurons",
      "cellType": "sst"
     }
    ],
-   "grouping": "braak",
-   "predict": {
-    "question": "As tau tangles spread further through the brain, what do you expect happens to the share of these neurons?",
-    "options": [
-     {
-      "id": "up",
-      "label": "It goes up"
-     },
-     {
-      "id": "same",
-      "label": "It stays about the same"
-     },
-     {
-      "id": "down",
-      "label": "It goes down"
-     }
-    ]
+   "grouping": "adnc",
+   "intro": {
+    "background": "Neurons do not only switch each other on. Some switch others off, which keeps brain activity balanced. One family of these inhibitory neurons is called Sst neurons.",
+    "known": "In Alzheimer’s disease, some brain networks become overactive. Researchers suspect that losing inhibitory neurons could be part of the reason.",
+    "gap": "If that is right, Sst neurons should be rarer in brains with more Alzheimer’s pathology. Is that what the data shows?"
    },
-   "confounders": [
-    "age",
-    "sex",
-    "apoe4"
-   ],
-   "takeaway": {
-    "parts": [
-     {
-      "type": "text",
-      "text": "PLACEHOLDER opening sentence. In this data, the median {{metricLabel}} in {{cellLabel}} was {{medianFirst}} in {{firstGroup}} and {{medianLast}} in {{lastGroup}}, which is "
-     },
-     {
-      "type": "blank",
-      "id": "b1",
-      "options": [
-       "PLACEHOLDER option A",
-       "PLACEHOLDER option B",
-       "PLACEHOLDER option C"
-      ],
-      "correct": 1,
-      "feedback": {
-       "right": "PLACEHOLDER feedback: confirms and says why.",
-       "wrong": "PLACEHOLDER feedback: points back at the chart."
+   "aims": {
+    "aim": "To find out whether Sst neurons make up a smaller share of neurons in donors with more Alzheimer’s pathology.",
+    "h0": "The share of neurons that are Sst neurons is the same in {{firstGroup}} donors and {{lastGroup}} donors.",
+    "question": "What do you predict for {{lastGroup}} donors compared with {{firstGroup}} donors?",
+    "h1": {
+     "up": "Sst neurons are a higher share of neurons in {{lastGroup}} donors.",
+     "same": "Sst neurons are the same share of neurons in both groups.",
+     "down": "Sst neurons are a lower share of neurons in {{lastGroup}} donors."
+    }
+   },
+   "methods": {
+    "participants": "{{donorTotal}} people donated their brains to research after they died. Pathologists scored each brain for amyloid plaques and tau tangles and placed it in one of four levels, from Not AD to High.",
+    "tissue": "Scientists took a small piece from the middle temporal gyrus, a region of the cortex on the side of the brain.",
+    "measure": "For each donor, we count the Sst neurons and divide by all of that donor’s neurons. The result is a percentage: the Sst share.",
+    "analysis": "Each donor gives one value. We compare the middle value (the median) in {{firstGroup}} donors with the median in {{lastGroup}} donors, using a Mann-Whitney U test, which compares two groups by rank. We call a difference significant if p is below 0.05.",
+    "check": {
+     "question": "In this study, what counts as one data point?",
+     "options": [
+      "One cell",
+      "One donor"
+     ],
+     "correct": "One donor",
+     "right": "Yes. Thousands of cells from one person are not independent. Counting each cell would make a weak result look strong.",
+     "wrong": "Not here. Cells from the same person are alike, so each donor is counted once."
+    }
+   },
+   "results": {
+    "look": "Each dot is one donor. Higher up means Sst neurons make up more of that person’s neurons.",
+    "shows": "The middle donor in {{lastGroup}} has a {{trend}} Sst share than the middle donor in {{firstGroup}}."
+   },
+   "discussion": {
+    "claim": {
+     "parts": [
+      "In this data, Sst neurons made up {{medianFirst}} of neurons in {{firstGroup}} donors and {{medianLast}} in {{lastGroup}} donors, which is",
+      {
+       "blank": "b1",
+       "options": [
+        "higher",
+        "lower",
+        "about the same"
+       ],
+       "correct": "lower",
+       "right": "Yes. The median drops from the first group to the last.",
+       "wrong": "Compare the first and last median lines again."
+      },
+      ". Because the groups overlap and the test gave p = {{pValue}}, the evidence is ",
+      {
+       "blank": "b2",
+       "options": [
+        "suggestive, not conclusive",
+        "conclusive"
+       ],
+       "correct": "suggestive, not conclusive",
+       "right": "Yes. The trend is there, but p is not below 0.05.",
+       "wrong": "Check the p-value against 0.05."
+      },
+      "."
+     ]
+    },
+    "limits": {
+     "options": [
+      {
+       "statement": "Each brain was measured once, after death, so we cannot watch one person change.",
+       "applies": true,
+       "reason": "This is a snapshot of many people, not a film of one."
+      },
+      {
+       "statement": "A smaller share does not prove these cells died.",
+       "applies": true,
+       "reason": "If other neurons became more common, the Sst share would fall too."
+      },
+      {
+       "statement": "The {{firstGroup}} group is small.",
+       "applies": true,
+       "reason": "With only {{nFirst}} donors, one or two unusual people can move the median."
+      },
+      {
+       "statement": "The data came from mice, not people.",
+       "applies": false,
+       "reason": "Every dot is a human donor."
       }
-     },
-     {
-      "type": "text",
-      "text": ". PLACEHOLDER sentence on donor spread, so the evidence is "
-     },
-     {
-      "type": "blank",
-      "id": "b2",
-      "options": [
-       "PLACEHOLDER option A",
-       "PLACEHOLDER option B"
-      ],
-      "correct": 0,
-      "feedback": {
-       "right": "PLACEHOLDER feedback: confirms and says why.",
-       "wrong": "PLACEHOLDER feedback: points back at the chart."
-      }
-     },
-     {
-      "type": "text",
-      "text": "."
-     }
-    ],
-    "claim": "PLACEHOLDER model claim: one sentence a student could defend from this chart.",
-    "limitation": "PLACEHOLDER model limitation: one sentence on what this data cannot show."
+     ],
+     "correct": [
+      true,
+      true,
+      true,
+      false
+     ]
+    },
+    "published": "The research team reported that Sst neurons are among the first neurons lost as the disease begins.",
+    "publishedUrl": "https://doi.org/10.1038/s41593-024-01774-5",
+    "next": "Does the Sst share also fall with tau stage?",
+    "nextPreset": {
+     "cellType": "sst",
+     "metric": "share-neurons",
+     "grouping": "braak"
+    }
    },
-   "explain": {
-    "look": "PLACEHOLDER",
-    "shows": "PLACEHOLDER",
-    "matters": "PLACEHOLDER"
-   },
-   "curious": {
-    "pValue": "PLACEHOLDER",
-    "notes": [
-     "PLACEHOLDER: one line on the method behind this result, from the notebook."
-    ]
+   "abstract": {
+    "background": "Inhibitory Sst neurons help keep brain activity balanced, and their loss has been proposed as an early event in Alzheimer’s disease.",
+    "aim": "We tested whether {{measurePhrase}} differs between donors with no Alzheimer’s pathology and donors with high pathology, and predicted it would be {{hypothesis}}.",
+    "result": "Among {{donorTotal}} donors, the median was {{medianFirst}} in {{firstGroup}} donors and {{medianLast}} in {{lastGroup}} donors ({{foldWords}}; Mann-Whitney U test, p = {{pValue}}).",
+    "conclusion": {
+     "supported": "This supports our hypothesis, although each donor was measured only once, after death.",
+     "contradicted": "This contradicts our hypothesis and suggests the opposite pattern.",
+     "differenceFound": "We predicted no difference, so this result was unexpected.",
+     "notSupported": "This does not support our hypothesis; a larger study would be needed to detect a difference this size.",
+     "consistentNotProven": "This is consistent with no difference, but does not prove there is none."
+    }
    }
   },
   {
    "id": "microglia",
    "title": "Microglia and immune genes",
-   "plainTitle": "Brain immune cells and immune genes",
-   "brief": "PLACEHOLDER two sentences setting up the question. A subject expert writes this.",
+   "plainTitle": "The brain’s immune cells",
+   "pickerLine": "Do immune cells turn up a risk gene when pathology builds up?",
+   "measurePhrase": "TREM2 activity in microglia",
    "views": [
     {
      "metric": "TREM2",
      "cellType": "microglia-pvm"
     },
     {
-     "metric": "share-nonneuronal",
+     "metric": "APOE",
      "cellType": "microglia-pvm"
     }
    ],
    "grouping": "adnc",
-   "predict": {
-    "question": "As the level of Alzheimer’s pathology rises, what do you expect happens to TREM2 activity in the brain’s immune cells?",
-    "options": [
-     {
-      "id": "up",
-      "label": "It goes up"
-     },
-     {
-      "id": "same",
-      "label": "It stays about the same"
-     },
-     {
-      "id": "down",
-      "label": "It goes down"
-     }
-    ]
+   "intro": {
+    "background": "Microglia are the brain’s immune cells. They patrol the tissue, clear away debris and gather around amyloid plaques.",
+    "known": "Two genes that microglia use, TREM2 and APOE, are linked to a person’s risk of Alzheimer’s disease. Certain versions of each gene raise that risk.",
+    "gap": "A gene that affects risk might also be more active where there is more pathology. Is TREM2 more active in the microglia of donors with high pathology?"
    },
-   "confounders": [
-    "age",
-    "sex",
-    "apoe4"
-   ],
-   "takeaway": {
-    "parts": [
-     {
-      "type": "text",
-      "text": "PLACEHOLDER opening sentence. In this data, the median {{metricLabel}} in {{cellLabel}} was {{medianFirst}} in {{firstGroup}} and {{medianLast}} in {{lastGroup}}, which is "
-     },
-     {
-      "type": "blank",
-      "id": "b1",
-      "options": [
-       "PLACEHOLDER option A",
-       "PLACEHOLDER option B",
-       "PLACEHOLDER option C"
-      ],
-      "correct": 1,
-      "feedback": {
-       "right": "PLACEHOLDER feedback: confirms and says why.",
-       "wrong": "PLACEHOLDER feedback: points back at the chart."
-      }
-     },
-     {
-      "type": "text",
-      "text": ". PLACEHOLDER sentence on sample size, so the evidence is "
-     },
-     {
-      "type": "blank",
-      "id": "b2",
-      "options": [
-       "PLACEHOLDER option A",
-       "PLACEHOLDER option B"
-      ],
-      "correct": 0,
-      "feedback": {
-       "right": "PLACEHOLDER feedback: confirms and says why.",
-       "wrong": "PLACEHOLDER feedback: points back at the chart."
-      }
-     },
-     {
-      "type": "text",
-      "text": "."
-     }
-    ],
-    "claim": "PLACEHOLDER model claim: one sentence a student could defend from this chart.",
-    "limitation": "PLACEHOLDER model limitation: one sentence on what this data cannot show."
-   },
-   "explain": {
-    "look": "PLACEHOLDER",
-    "shows": "PLACEHOLDER",
-    "matters": "PLACEHOLDER"
-   },
-   "curious": {
-    "pValue": "PLACEHOLDER",
-    "notes": [
-     "PLACEHOLDER: one line on the method behind this result, from the notebook."
-    ]
-   }
-  },
-  {
-   "id": "myelin",
-   "title": "Oligodendrocytes and myelin",
-   "plainTitle": "Myelin-producing cells",
-   "brief": "PLACEHOLDER two sentences setting up the question. A subject expert writes this.",
-   "views": [
-    {
-     "metric": "MBP",
-     "cellType": "oligodendrocyte"
-    },
-    {
-     "metric": "share-nonneuronal",
-     "cellType": "oligodendrocyte"
+   "aims": {
+    "aim": "To find out whether TREM2 is more active in microglia from donors with more Alzheimer’s pathology.",
+    "h0": "TREM2 activity in microglia is the same in {{firstGroup}} donors and {{lastGroup}} donors.",
+    "question": "What do you predict for {{lastGroup}} donors compared with {{firstGroup}} donors?",
+    "h1": {
+     "up": "TREM2 activity in microglia is higher in {{lastGroup}} donors.",
+     "same": "TREM2 activity in microglia is the same in both groups.",
+     "down": "TREM2 activity in microglia is lower in {{lastGroup}} donors."
     }
-   ],
-   "grouping": "adnc",
-   "predict": {
-    "question": "As the level of Alzheimer’s pathology rises, what do you expect happens to MBP activity in myelin-producing cells?",
-    "options": [
-     {
-      "id": "up",
-      "label": "It goes up"
-     },
-     {
-      "id": "same",
-      "label": "It stays about the same"
-     },
-     {
-      "id": "down",
-      "label": "It goes down"
-     }
-    ]
    },
-   "confounders": [
-    "age",
-    "sex",
-    "apoe4"
-   ],
-   "takeaway": {
-    "parts": [
-     {
-      "type": "text",
-      "text": "PLACEHOLDER opening sentence. In this data, the median {{metricLabel}} in {{cellLabel}} was {{medianFirst}} in {{firstGroup}} and {{medianLast}} in {{lastGroup}}, which is "
-     },
-     {
-      "type": "blank",
-      "id": "b1",
-      "options": [
-       "PLACEHOLDER option A",
-       "PLACEHOLDER option B",
-       "PLACEHOLDER option C"
-      ],
-      "correct": 1,
-      "feedback": {
-       "right": "PLACEHOLDER feedback: confirms and says why.",
-       "wrong": "PLACEHOLDER feedback: points back at the chart."
+   "methods": {
+    "participants": "{{donorTotal}} people donated their brains to research after they died. Pathologists scored each brain for amyloid plaques and tau tangles and placed it in one of four levels, from Not AD to High.",
+    "tissue": "Scientists took a small piece from the middle temporal gyrus, a region of the cortex on the side of the brain.",
+    "measure": "A gene is active when a cell copies it into mRNA messages. For each donor, we count the TREM2 messages in their microglia, out of every million messages counted in those cells. The unit is counts per million.",
+    "analysis": "Each donor gives one value. We compare the middle value (the median) in {{firstGroup}} donors with the median in {{lastGroup}} donors, using a Mann-Whitney U test, which compares two groups by rank. We call a difference significant if p is below 0.05.",
+    "check": {
+     "question": "In this study, what counts as one data point?",
+     "options": [
+      "One cell",
+      "One donor"
+     ],
+     "correct": "One donor",
+     "right": "Yes. Thousands of cells from one person are not independent. Counting each cell would make a weak result look strong.",
+     "wrong": "Not here. Cells from the same person are alike, so each donor is counted once."
+    }
+   },
+   "results": {
+    "look": "Each dot is one donor. Higher up means more TREM2 messages in that person’s microglia.",
+    "shows": "The middle donor in {{lastGroup}} is {{trend}} compared with the middle donor in {{firstGroup}}.",
+    "exploratory": "You did not set a hypothesis for APOE, so this result is exploratory. It is a lead worth testing in new data, not a confirmed finding. Researchers keep the two kinds apart, because looking at many genes makes it easy to find a pattern by chance.",
+    "exploratoryShows": "APOE activity in microglia is {{trend}} in {{lastGroup}} donors than in {{firstGroup}} donors."
+   },
+   "discussion": {
+    "claim": {
+     "parts": [
+      "In this data, TREM2 activity in microglia was",
+      {
+       "blank": "b1",
+       "options": [
+        "higher",
+        "about the same",
+        "lower"
+       ],
+       "correct": "about the same",
+       "right": "Yes. The medians barely move.",
+       "wrong": "Compare the first and last TREM2 median lines again."
+      },
+      " in {{lastGroup}} donors compared with {{firstGroup}} donors. A gene can affect disease risk ",
+      {
+       "blank": "b2",
+       "options": [
+        "without",
+        "only by"
+       ],
+       "correct": "without",
+       "right": "Yes. A different version of a gene can change what its protein does, with no change in how much is made.",
+       "wrong": "Think about what a different version of a gene changes: the protein itself."
+      },
+      " changing how active it is."
+     ]
+    },
+    "limits": {
+     "options": [
+      {
+       "statement": "We counted mRNA messages, not protein.",
+       "applies": true,
+       "reason": "More messages often means more protein, but not always."
+      },
+      {
+       "statement": "We cannot tell whether a change came before the pathology or after it.",
+       "applies": true,
+       "reason": "Each brain was measured once, after death."
+      },
+      {
+       "statement": "The APOE result was not part of our hypothesis.",
+       "applies": true,
+       "reason": "It is exploratory and needs testing in new data."
+      },
+      {
+       "statement": "All the donors were the same age.",
+       "applies": false,
+       "reason": "The donors span three age bands; use the Age band check to see them."
       }
-     },
-     {
-      "type": "text",
-      "text": ". PLACEHOLDER sentence on mRNA versus protein, so the evidence is "
-     },
-     {
-      "type": "blank",
-      "id": "b2",
-      "options": [
-       "PLACEHOLDER option A",
-       "PLACEHOLDER option B"
-      ],
-      "correct": 0,
-      "feedback": {
-       "right": "PLACEHOLDER feedback: confirms and says why.",
-       "wrong": "PLACEHOLDER feedback: points back at the chart."
-      }
-     },
-     {
-      "type": "text",
-      "text": "."
-     }
-    ],
-    "claim": "PLACEHOLDER model claim: one sentence a student could defend from this chart.",
-    "limitation": "PLACEHOLDER model limitation: one sentence on what this data cannot show."
+     ],
+     "correct": [
+      true,
+      true,
+      true,
+      false
+     ]
+    },
+    "published": "The research team reported that microglia shift into an inflammatory state early in the disease.",
+    "publishedUrl": "https://doi.org/10.1038/s41593-024-01774-5",
+    "next": "Is APOE also more active in the brain’s support cells?",
+    "nextPreset": {
+     "cellType": "astrocyte",
+     "metric": "APOE",
+     "grouping": "adnc"
+    }
    },
-   "explain": {
-    "look": "PLACEHOLDER",
-    "shows": "PLACEHOLDER",
-    "matters": "PLACEHOLDER"
-   },
-   "curious": {
-    "pValue": "PLACEHOLDER",
-    "notes": [
-     "PLACEHOLDER: one line on the method behind this result, from the notebook."
-    ]
+   "abstract": {
+    "background": "TREM2 is a microglial gene linked to the risk of Alzheimer’s disease, but whether its activity changes with pathology is less clear.",
+    "aim": "We tested whether {{measurePhrase}} differs between donors with no Alzheimer’s pathology and donors with high pathology, and predicted it would be {{hypothesis}}.",
+    "result": "Among {{donorTotal}} donors, the median was {{medianFirst}} in {{firstGroup}} donors and {{medianLast}} in {{lastGroup}} donors ({{foldWords}}; Mann-Whitney U test, p = {{pValue}}).",
+    "conclusion": {
+     "supported": "This supports our hypothesis, although each donor was measured only once, after death.",
+     "contradicted": "This contradicts our hypothesis and suggests the opposite pattern.",
+     "differenceFound": "We predicted no difference, so this result was unexpected.",
+     "notSupported": "This does not support our hypothesis; a larger study would be needed to detect a difference this size.",
+     "consistentNotProven": "This is consistent with no difference, but does not prove there is none."
+    }
    }
   },
   {
    "id": "layers",
    "title": "Neurons in different cortical layers",
-   "plainTitle": "Neurons in upper and deeper layers",
-   "brief": "PLACEHOLDER two sentences setting up the question. A subject expert writes this.",
+   "plainTitle": "Neurons that link brain areas",
+   "pickerLine": "Which neurons are missing where pathology is highest?",
+   "measurePhrase": "the share of neurons that are L2/3 IT neurons",
    "views": [
     {
      "metric": "share-neurons",
      "cellType": "l2-3-it"
-    },
-    {
-     "metric": "share-neurons",
-     "cellType": "l5-it"
     }
    ],
    "grouping": "adnc",
-   "predict": {
-    "question": "As the level of Alzheimer’s pathology rises, what do you expect happens to the share of upper-layer excitatory neurons?",
-    "options": [
-     {
-      "id": "up",
-      "label": "It goes up"
-     },
-     {
-      "id": "same",
-      "label": "It stays about the same"
-     },
-     {
-      "id": "down",
-      "label": "It goes down"
-     }
-    ]
+   "intro": {
+    "background": "Excitatory neurons pass signals on. In the upper layers of the cortex, a family called L2/3 IT neurons sends long connections from one area of the cortex to another.",
+    "known": "Alzheimer’s disease involves the loss of neurons and of the connections between brain areas. Not every type of neuron is affected equally.",
+    "gap": "Are these linking neurons among the ones that become rarer when pathology is high?"
    },
-   "confounders": [
-    "age",
-    "sex",
-    "apoe4"
-   ],
-   "takeaway": {
-    "parts": [
-     {
-      "type": "text",
-      "text": "PLACEHOLDER opening sentence. In this data, the median {{metricLabel}} in {{cellLabel}} was {{medianFirst}} in {{firstGroup}} and {{medianLast}} in {{lastGroup}}, which is "
-     },
-     {
-      "type": "blank",
-      "id": "b1",
-      "options": [
-       "PLACEHOLDER option A",
-       "PLACEHOLDER option B",
-       "PLACEHOLDER option C"
-      ],
-      "correct": 1,
-      "feedback": {
-       "right": "PLACEHOLDER feedback: confirms and says why.",
-       "wrong": "PLACEHOLDER feedback: points back at the chart."
-      }
-     },
-     {
-      "type": "text",
-      "text": ". PLACEHOLDER sentence on comparing two cell types, so the evidence is "
-     },
-     {
-      "type": "blank",
-      "id": "b2",
-      "options": [
-       "PLACEHOLDER option A",
-       "PLACEHOLDER option B"
-      ],
-      "correct": 0,
-      "feedback": {
-       "right": "PLACEHOLDER feedback: confirms and says why.",
-       "wrong": "PLACEHOLDER feedback: points back at the chart."
-      }
-     },
-     {
-      "type": "text",
-      "text": "."
-     }
-    ],
-    "claim": "PLACEHOLDER model claim: one sentence a student could defend from this chart.",
-    "limitation": "PLACEHOLDER model limitation: one sentence on what this data cannot show."
-   },
-   "explain": {
-    "look": "PLACEHOLDER",
-    "shows": "PLACEHOLDER",
-    "matters": "PLACEHOLDER"
-   },
-   "curious": {
-    "pValue": "PLACEHOLDER",
-    "notes": [
-     "PLACEHOLDER: one line on the method behind this result, from the notebook."
-    ]
-   }
-  },
-  {
-   "id": "resilience",
-   "title": "High pathology, different outcomes",
-   "plainTitle": "High pathology, different outcomes",
-   "brief": "PLACEHOLDER two sentences setting up the question. A subject expert writes this.",
-   "views": [
-    {
-     "metric": "share-neurons",
-     "cellType": "sst"
-    },
-    {
-     "metric": "share-nonneuronal",
-     "cellType": "astrocyte"
+   "aims": {
+    "aim": "To find out whether L2/3 IT neurons make up a smaller share of neurons in donors with more Alzheimer’s pathology.",
+    "h0": "The share of neurons that are L2/3 IT neurons is the same in {{firstGroup}} donors and {{lastGroup}} donors.",
+    "question": "What do you predict for {{lastGroup}} donors compared with {{firstGroup}} donors?",
+    "h1": {
+     "up": "L2/3 IT neurons are a higher share of neurons in {{lastGroup}} donors.",
+     "same": "L2/3 IT neurons are the same share of neurons in both groups.",
+     "down": "L2/3 IT neurons are a lower share of neurons in {{lastGroup}} donors."
     }
-   ],
-   "grouping": "cognitive",
-   "filter": {
-    "key": "adnc",
-    "values": [
-     "High"
-    ],
-    "note": "Only donors with a high level of Alzheimer’s pathology are shown."
    },
-   "predict": {
-    "question": "Among donors who all had high pathology, do you expect those with dementia to have a different share of these neurons from those without?",
-    "options": [
-     {
-      "id": "up",
-      "label": "Higher with dementia"
-     },
-     {
-      "id": "same",
-      "label": "About the same"
-     },
-     {
-      "id": "down",
-      "label": "Lower with dementia"
-     }
-    ]
+   "methods": {
+    "participants": "{{donorTotal}} people donated their brains to research after they died. Pathologists scored each brain for amyloid plaques and tau tangles and placed it in one of four levels, from Not AD to High.",
+    "tissue": "Scientists took a small piece from the middle temporal gyrus, a region of the cortex on the side of the brain.",
+    "measure": "For each donor, we count the L2/3 IT neurons and divide by all of that donor’s neurons. The result is a percentage: the L2/3 IT share.",
+    "analysis": "Each donor gives one value. We compare the middle value (the median) in {{firstGroup}} donors with the median in {{lastGroup}} donors, using a Mann-Whitney U test, which compares two groups by rank. We call a difference significant if p is below 0.05.",
+    "check": {
+     "question": "In this study, what counts as one data point?",
+     "options": [
+      "One cell",
+      "One donor"
+     ],
+     "correct": "One donor",
+     "right": "Yes. Thousands of cells from one person are not independent. Counting each cell would make a weak result look strong.",
+     "wrong": "Not here. Cells from the same person are alike, so each donor is counted once."
+    }
    },
-   "confounders": [
-    "age",
-    "sex",
-    "apoe4"
-   ],
-   "takeaway": {
-    "parts": [
-     {
-      "type": "text",
-      "text": "PLACEHOLDER opening sentence. In this data, the median {{metricLabel}} in {{cellLabel}} was {{medianFirst}} in {{firstGroup}} and {{medianLast}} in {{lastGroup}}, which is "
-     },
-     {
-      "type": "blank",
-      "id": "b1",
-      "options": [
-       "PLACEHOLDER option A",
-       "PLACEHOLDER option B",
-       "PLACEHOLDER option C"
-      ],
-      "correct": 1,
-      "feedback": {
-       "right": "PLACEHOLDER feedback: confirms and says why.",
-       "wrong": "PLACEHOLDER feedback: points back at the chart."
+   "results": {
+    "look": "Each dot is one donor. Higher up means L2/3 IT neurons make up more of that person’s neurons.",
+    "shows": "The middle donor in {{lastGroup}} has a {{trend}} L2/3 IT share than the middle donor in {{firstGroup}}."
+   },
+   "discussion": {
+    "claim": {
+     "parts": [
+      "In this data, L2/3 IT neurons made up {{medianFirst}} of neurons in {{firstGroup}} donors and {{medianLast}} in {{lastGroup}} donors, which is",
+      {
+       "blank": "b1",
+       "options": [
+        "higher",
+        "lower",
+        "about the same"
+       ],
+       "correct": "lower",
+       "right": "Yes. The drop is clearest in the last group.",
+       "wrong": "Compare the first and last median lines again."
+      },
+      ". With p = {{pValue}}, this difference is ",
+      {
+       "blank": "b2",
+       "options": [
+        "statistically significant",
+        "not significant"
+       ],
+       "correct": "statistically significant",
+       "right": "Yes. The p-value is below 0.05.",
+       "wrong": "Check the p-value against 0.05."
+      },
+      "."
+     ]
+    },
+    "limits": {
+     "options": [
+      {
+       "statement": "Only one brain region was studied.",
+       "applies": true,
+       "reason": "Other regions may be affected earlier, later or differently."
+      },
+      {
+       "statement": "A smaller share does not prove these cells died.",
+       "applies": true,
+       "reason": "If other neurons became more common, this share would fall too."
+      },
+      {
+       "statement": "Donors in the {{lastGroup}} group may be older, so age could explain part of the difference.",
+       "applies": true,
+       "reason": "Use the Age band check to see how the groups compare."
+      },
+      {
+       "statement": "There are too few donors to compare any groups.",
+       "applies": false,
+       "reason": "There are {{donorTotal}} donors, with {{nFirst}} and {{nLast}} in the two groups compared."
       }
-     },
-     {
-      "type": "text",
-      "text": ". PLACEHOLDER sentence on a small subgroup, so the evidence is "
-     },
-     {
-      "type": "blank",
-      "id": "b2",
-      "options": [
-       "PLACEHOLDER option A",
-       "PLACEHOLDER option B"
-      ],
-      "correct": 0,
-      "feedback": {
-       "right": "PLACEHOLDER feedback: confirms and says why.",
-       "wrong": "PLACEHOLDER feedback: points back at the chart."
-      }
-     },
-     {
-      "type": "text",
-      "text": "."
-     }
-    ],
-    "claim": "PLACEHOLDER model claim: one sentence a student could defend from this chart.",
-    "limitation": "PLACEHOLDER model limitation: one sentence on what this data cannot show."
+     ],
+     "correct": [
+      true,
+      true,
+      true,
+      false
+     ]
+    },
+    "published": "The research team reported that excitatory neurons are lost in the later phase of the disease.",
+    "publishedUrl": "https://doi.org/10.1038/s41593-024-01774-5",
+    "next": "Do the deeper-layer L5 neurons show the same drop?",
+    "nextPreset": {
+     "cellType": "l5-it",
+     "metric": "share-neurons",
+     "grouping": "adnc"
+    }
    },
-   "explain": {
-    "look": "PLACEHOLDER",
-    "shows": "PLACEHOLDER",
-    "matters": "PLACEHOLDER"
-   },
-   "curious": {
-    "pValue": "PLACEHOLDER",
-    "notes": [
-     "PLACEHOLDER: one line on the method behind this result, from the notebook."
-    ]
+   "abstract": {
+    "background": "Alzheimer’s disease damages the connections between brain areas, but not every type of neuron is affected equally.",
+    "aim": "We tested whether {{measurePhrase}} differs between donors with no Alzheimer’s pathology and donors with high pathology, and predicted it would be {{hypothesis}}.",
+    "result": "Among {{donorTotal}} donors, the median was {{medianFirst}} in {{firstGroup}} donors and {{medianLast}} in {{lastGroup}} donors ({{foldWords}}; Mann-Whitney U test, p = {{pValue}}).",
+    "conclusion": {
+     "supported": "This supports our hypothesis, although each donor was measured only once, after death.",
+     "contradicted": "This contradicts our hypothesis and suggests the opposite pattern.",
+     "differenceFound": "We predicted no difference, so this result was unexpected.",
+     "notSupported": "This does not support our hypothesis; a larger study would be needed to detect a difference this size.",
+     "consistentNotProven": "This is consistent with no difference, but does not prove there is none."
+    }
    }
   }
  ],

@@ -1513,99 +1513,13 @@
     return sec;
   }
 
-  /* 005 · the lab: it opens in the guided flow. Pick a simulation from the tiles; the panel runs its four steps. */
-  const currentCase = () => byId(data.caseStudies, state.caseId);
+  /* 005 · the lab: three investigations, each run as a real study (introduction, aims, methods, results, discussion).
+     Part A of the build: the data and the contract are in place; the picker and the stage arrive in part B. */
   function secLab(def, n) {
-    const lab = data.lab;
+    const lab = data.lab || {};
     const cases = list(data.caseStudies);
-    if (!currentCase()) state.caseId = cases[0].id;
-    const box = h('div', { class: 'labbox', style: 'display:flex;flex-direction:column;gap:24px' });
-    const titleOf = (c) => (isText(c.plainTitle) ? c.plainTitle : c.title) || c.id;
-    const paint = (focus) => keepScroll(box, () => { box.replaceChildren(chooser(), stepView()); focusIn(box, focus); });
-    hooks.lab = paint;
-    const open = (c) => { state.caseId = c.id; state.step = 0; state.view = 0; paint('case-' + c.id); };
-
-    function chooser() {
-      const shown = state.showAllCases || cases.length <= 4 || cases.indexOf(currentCase()) >= 4 ? cases : cases.slice(0, 4);
-      return h('div', { style: 'display:flex;flex-direction:column;gap:14px' },
-        monoLabel(lab.chooseLabel, 'p'),
-        h('div', { class: 'tiles', role: 'group', 'aria-label': lab.chooseLabel || null }, shown.map((c, i) => {
-          const v = list(c.views)[0] || {};
-          const cell = cellOf(v.cellType);
-          return h('button', { type: 'button', class: tileClass(i), style: `--tint:${colourOf(cell)}`, 'aria-pressed': c.id === state.caseId ? 'true' : 'false', 'data-k': 'case-' + c.id, onclick: () => open(c) },
-            monoLabel(label(cell)), h('span', { class: 't', text: titleOf(c) }));
-        })),
-        shown.length < cases.length && h('div', {}, chip(lab.moreLabel || ui('more'), { onclick: () => { state.showAllCases = true; paint('case-' + cases[4].id); }, 'aria-expanded': 'false' })));
-    }
-
-    function stepView() {
-      const cs = currentCase();
-      const labels = list(lab.stepLabels);
-      const repaint = (key) => paint(key);
-      const views = list(cs.views);
-      state.view = Math.min(state.view, Math.max(0, views.length - 1));
-      const view = views[state.view] || {};
-      const base = { metric: view.metric, cellType: view.cellType, grouping: cs.grouping, filter: cs.filter || null };
-      const first = buildQuestion({ metric: (views[0] || {}).metric, cellType: (views[0] || {}).cellType, grouping: cs.grouping, filter: cs.filter || null });
-      const predicted = state.predictions[cs.id];
-      const predictOptions = list((cs.predict || {}).options);
-      const predLabel = (id) => (predictOptions.find((o) => o.id === id) || {}).label || '';
-      const viewTabs = views.length > 1 ? h('div', { class: 'chips' }, views.map((v, i) => chip([label(metricOf(v.metric)), label(cellOf(v.cellType))].filter(Boolean).join(' · '), { 'aria-pressed': i === state.view ? 'true' : 'false', 'data-k': 'view-' + i, onclick: () => { state.view = i; repaint('view-' + i); } }))) : null;
-      const back = state.step > 0 ? link(lab.backLabel, () => { state.step -= 1; repaint('next'); }) : h('span');
-      const nextStep = () => { state.step += 1; repaint('next'); };
-      const chartOpts = { explain: cs.explain, curious: cs.curious };
-
-      let body;
-      let action;
-      if (state.step === 0) {
-        body = [para(cs.brief), cs.filter && para(cs.filter.note, 'soft'),
-          predictOptions.length > 0 && h('fieldset', { class: 'predict' }, h('legend', { text: (cs.predict || {}).question || '' }),
-            h('div', { class: 'opts' }, predictOptions.map((o) => h('button', { type: 'button', class: 'opt', 'aria-pressed': predicted === o.id ? 'true' : 'false', 'data-k': 'pred-' + o.id, onclick: () => { state.predictions[cs.id] = o.id; repaint('pred-' + o.id); } }, o.label)))),
-          predicted && para(lab.predictSaved, 'callout', { prediction: predLabel(predicted) })];
-        action = [predicted ? h('span') : link(lab.predictSkip, nextStep, { 'data-k': 'skip' }), pill(lab.nextLabel, nextStep, { 'data-k': 'next', disabled: !predicted })];
-      } else if (state.step === 1) {
-        const Q = buildQuestion(base);
-        const vars = Object.assign(questionVars(first), { prediction: predLabel(predicted) });
-        body = [viewTabs,
-          first && para(!predicted ? lab.observeNoPrediction : predicted === first.trend ? lab.observeMatch : lab.observeMiss, 'callout', vars),
-          Q && chartBlock(Q, chartOpts)];
-        action = [back, pill(lab.nextLabel, nextStep, { 'data-k': 'next' })];
-      } else if (state.step === 2) {
-        const chosen = state.strat[cs.id] || null;
-        const Q = buildQuestion(Object.assign({}, base, { confounder: chosen }));
-        const confs = list(cs.confounders).map((id) => byId(data.confounders, id)).filter(Boolean);
-        const conf = chosen ? byId(data.confounders, chosen) : null;
-        const counts = Q && conf ? h('div', { style: 'display:flex;flex-direction:column;gap:12px' }, monoLabel(lab.stressCountsHeading, 'p'),
-          h('div', { class: 'tablewrap' }, h('table', {},
-            h('thead', {}, h('tr', {}, h('th', { scope: 'col', text: `${conf.label} (${donorUnit() || ui('unitMissing')})` }), Q.groups.map((g) => h('th', { scope: 'col', class: 'num', text: g.name })))),
-            h('tbody', {}, Q.strata.map((st, si) => h('tr', {}, h('th', { scope: 'row', text: st }), Q.groups.map((g) => h('td', { class: 'num', text: String(g.parts[si].n) }))))))),
-          para(lab.stressCountsNote, 'soft')) : null;
-        body = [para(lab.stressIntro),
-          confs.length > 0 && h('div', { class: 'chips', role: 'group', 'aria-label': labels[2] || null }, [null, ...confs].map((c) => chip(c ? c.label : lab.stressNone || '–', { 'aria-pressed': (c ? c.id : null) === chosen ? 'true' : 'false', 'data-k': 'strat-' + (c ? c.id : 'none'), onclick: () => { state.strat[cs.id] = c ? c.id : null; repaint('strat-' + (c ? c.id : 'none')); } }))),
-          viewTabs, Q && chartBlock(Q, chartOpts), counts];
-        action = [back, pill(lab.nextLabel, nextStep, { 'data-k': 'next' })];
-      } else {
-        state.didWork = true;
-        if (hooks.further) hooks.further();
-        const tk = cs.takeaway || {};
-        const nextCs = cases[(cases.indexOf(cs) + 1) % cases.length];
-        body = [first && list(tk.parts).length > 0 && clozeBlock('case:' + cs.id, tk, questionVars(first)),
-          (isText(tk.claim) || isText(tk.limitation)) && h('div', { class: 'model' }, monoLabel(lab.modelHeading, 'p'),
-            isText(tk.claim) && h('div', {}, h('p', { class: 'label', text: lab.takeawayClaimLabel || '' }), h('p', { text: tk.claim })),
-            isText(tk.limitation) && h('div', {}, h('p', { class: 'label', text: lab.takeawayLimitLabel || '' }), h('p', { text: tk.limitation })))];
-        action = [h('div', { class: 'links' }, back, nextCs && nextCs !== cs && link(ui('nextCase'), () => { open(nextCs); })),
-          hooks.explore ? pill(lab.toExplore, () => go('explore'), { 'data-k': 'next' }) : null];
-      }
-      return panel(colourOf(cellOf(view.cellType)), 'labpanel', [
-        h('div', { class: 'steptop' },
-          monoLabel([fill(lab.stepOfLabel, { n: state.step + 1, total: 4 }), labels[state.step]].filter(isText).join(' · '), 'p'),
-          h('div', { class: 'prog', role: 'group', 'aria-label': labels.join(', ') }, [0, 1, 2, 3].map((i) => h('button', { type: 'button', class: 'seg-b' + (i <= state.step ? ' on' : ''), 'aria-label': `${ui('step')} ${i + 1}: ${labels[i] || ''}`, 'aria-current': i === state.step ? 'step' : null, 'data-k': 'step-' + i, onclick: () => { state.step = i; repaint('step-' + i); } })))),
-        h('p', { class: 'lead', text: titleOf(cs) }),
-        h('div', { class: 'stepbody' }, body),
-        h('div', { class: 'stepnav' }, action)]);
-    }
-    paint(null);
-    return sectionEl(def, 'lab', head(n, def, lab.heading, lab.intro), box, null);
+    const row = h('ul', { class: 'tiles' }, cases.map((c) => h('li', {}, h('div', { class: 'card' }, h('span', { class: 't', text: c.plainTitle }), h('span', { class: 's', text: c.pickerLine })))));
+    return sectionEl(def, 'lab', [badge(n, def.name), h('h2', { class: 'sech' }, lab.heading), para(lab.intro, 'lead')], row, null);
   }
 
   /* 006 · working solo: the next step after the guided questions */
