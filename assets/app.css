@@ -119,8 +119,6 @@ button.chip:hover, a.chip:hover { color: var(--bg); background: var(--cream); }
 
 /* ---------- 003 · what dementia is: four full-height screens with a thread down the left ---------- */
 .sec.insights, body[data-tab="home"] .sec.insights { display: block; padding: 0; overflow: visible; }
-.ithread { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; overflow: visible; }
-.ithread path { fill: none; stroke: var(--title); stroke-width: 3; stroke-linecap: round; }
 .screen { position: relative; z-index: 2; min-height: 100svh; display: grid; align-content: center; gap: 14px; padding: 76px var(--gutter) 28px 54px; scroll-snap-align: start; }
 .screen .itext { display: flex; flex-direction: column; gap: 12px; }
 .screen .sech { max-width: none; font-size: clamp(1.7rem, 7.2vw, 3.4rem); line-height: 1.02; }
@@ -171,9 +169,7 @@ button.chip:hover, a.chip:hover { color: var(--bg); background: var(--cream); }
 .labpick .pickhead .dm { font-size: 40px; }
 .labpick .pdotc { width: 12px; height: 12px; border-radius: 50%; }
 .labpick .pickdone { display: inline-flex; align-items: center; gap: 8px; margin-top: 4px; font-family: var(--mono); font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--cream); }
-.stage { --rule: rgb(251 233 207 / 0.08); position: relative; display: flex; flex-direction: column; height: calc(100dvh - 64px); min-height: 560px; border: 1px solid var(--rule); border-radius: 20px; overflow: hidden; background: var(--card); padding-left: 3px; }
-.sthread { position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--cream); z-index: 3; }
-.sthread .bead { position: absolute; left: 50%; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border-radius: 50%; background: var(--cream); box-shadow: 0 0 0 3px var(--card); transition: top 500ms ease-in-out; }
+.stage { --rule: rgb(251 233 207 / 0.08); position: relative; display: flex; flex-direction: column; height: calc(100dvh - 64px); min-height: 560px; border: 1px solid var(--rule); border-radius: 20px; overflow: hidden; background: var(--card); }
 .stbar { display: flex; align-items: stretch; border-bottom: 1px solid var(--rule); min-height: 48px; }
 .stinv { display: flex; border-right: 1px solid var(--rule); }
 .stinv .sgmb { min-width: 56px; padding: 0 14px; border-right: 1px solid var(--rule); color: var(--cream); display: grid; place-items: center; }
@@ -309,16 +305,23 @@ svg.vdiagram { width: 100%; height: 100%; display: block; }
 .rblock .label { color: var(--muted); }
 .gl { color: inherit; text-decoration: underline dotted; text-underline-offset: 0.25em; text-decoration-thickness: 2px; cursor: help; }
 .gldef { color: var(--muted); font-size: 1rem; }
-@media (prefers-reduced-motion: reduce) { .dm.lit { animation: none; } .rblock.reveal, .mcheck.reveal { transition: none; opacity: 1; transform: none; } .sthread .bead, .rd, .evs { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .dm.lit { animation: none; } .rblock.reveal, .mcheck.reveal { transition: none; opacity: 1; transform: none; } .rd, .evs { transition: none; } }
 
 /* ---------- dotted ring (decoration) ---------- */
 
 /* ---------- the one ambient glow behind everything ---------- */
 #ambient { position: fixed; inset: 0; z-index: 0; pointer-events: none; --gx: 50%; --gy: 100%; --tr: 242; --tg: 139; --tb: 116;
   background: radial-gradient(75% 65% at var(--gx) var(--gy), rgb(var(--tr) var(--tg) var(--tb) / 0.26), transparent 72%); }
-main, .credits, .topbar, #rail, #progress { position: relative; z-index: 2; }
+main, .credits, .topbar { position: relative; z-index: 2; }
+
+/* ---------- the thread: one solid line for the whole home view (part A). No opacity, dash or gradient anywhere on it. ---------- */
+#homethread { position: absolute; left: 0; top: 0; z-index: 45; pointer-events: none; overflow: visible; }   /* above the title glow and the top bar so nothing dims it; it never takes a click */
+#homethread path.thread { fill: none; stroke: var(--cream); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+#homethread .bead { fill: var(--cream); }
 
 /* ---------- top bar ---------- */
+/* the thread runs down the left edge above everything, so on the home view the brand sits a little to the right of it */
+body[data-tab="home"] #tabs { padding-left: 30px; }
 .topbar { position: fixed; inset: 0 0 auto 0; z-index: 40; padding: 0 var(--gutter); }
 #tabs { max-width: 1240px; margin: 0 auto; min-height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .brand { font-family: var(--display); font-size: 24px; line-height: 1; color: var(--cream); text-decoration: none; display: inline-flex; align-items: center; min-height: 44px; transition: opacity 600ms var(--ease-out); }
@@ -335,23 +338,8 @@ body.past-title .topbar, body:not([data-tab="home"]) .topbar { background: linea
   .topbar.open .navlinks { display: flex; }
 }
 
-/* ---------- the rail (wide screens) and the progress line (narrow) ---------- */
-#rail { opacity: 0; pointer-events: none; transition: opacity 400ms ease; position: fixed; left: 20px; top: 50%; transform: translateY(-50%); z-index: 30; display: none; height: min(400px, 60vh); --p: 0; }
-#rail::before { content: ""; position: absolute; left: 21px; top: 22px; bottom: 22px; width: 3px; border-radius: 3px; background: linear-gradient(to bottom, var(--coral) calc(var(--p) * 100%), transparent calc(var(--p) * 100%)); }
-#rail::after { content: ""; position: absolute; left: 22px; top: 22px; bottom: 22px; border-left: 1px dotted var(--line); z-index: -1; }
-#rail ol { position: relative; height: 100%; display: flex; flex-direction: column; justify-content: space-between; }
-.rdot { position: relative; display: grid; place-items: center; width: 44px; height: 44px; text-decoration: none; }
-.rdot::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--bg); box-shadow: inset 0 0 0 2px var(--muted); transition: background 500ms, box-shadow 500ms; }
-.rdot[aria-current="true"]::before { background: var(--coral); box-shadow: inset 0 0 0 2px var(--coral); }
 .rname { position: absolute; left: 48px; top: 50%; transform: translateY(-50%); white-space: nowrap; opacity: 0; transition: opacity 500ms; pointer-events: none; }
-.rdot:hover .rname, .rdot:focus-visible .rname { opacity: 1; }
-#progress { opacity: 0; transition: opacity 400ms ease; position: fixed; inset: 0 0 auto 0; height: 3px; z-index: 45; pointer-events: none; display: none; }
-#progress span { display: block; height: 100%; width: calc(var(--p, 0) * 100%); background: var(--coral); border-radius: 0 3px 3px 0; }
-body.rail-on #rail { opacity: 1; pointer-events: auto; }
-body.stage-on #rail { opacity: 0; pointer-events: none; }
-body.rail-on #progress { opacity: 1; }
-@media (min-width: 901px) { body[data-tab="home"] #rail { display: block; } body[data-tab="home"] .sec { padding-left: max(var(--gutter), 96px); } }
-@media (max-width: 900px) { body[data-tab="home"] #progress { display: block; } }
+@media (min-width: 901px) { body[data-tab="home"] .sec { padding-left: max(var(--gutter), 96px); } }
 
 /* ---------- home sections: one black surface, no joins ---------- */
 .sec { position: relative; overflow-x: clip; min-height: 100svh; display: flex; align-items: center; padding: 96px var(--gutter); scroll-snap-align: start; }
@@ -379,8 +367,6 @@ body.rail-on #progress { opacity: 1; }
 .title .l { display: inline-block; color: var(--title); transform: translateY(var(--dy, 0)) rotate(var(--r, 0deg)); animation: drop 600ms var(--ease-bounce) both; animation-delay: calc(var(--i) * 70ms); }
 @keyframes drop { from { opacity: 0; transform: translateY(calc(var(--dy, 0em) - 40px)) rotate(var(--r, 0deg)); } }
 /* the thread: one 3px line under the letters, drawn by script; its tail runs a little way into the next section and fades */
-.hthread { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; overflow: visible; -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 140px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 140px), transparent); }
-.hthread path { fill: none; stroke: var(--title); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .titlescreen .tagline { padding-inline: var(--gutter); font-size: 1rem; line-height: 1.5; color: rgb(251 233 207 / 0.72); max-width: 34ch; text-wrap: balance; }
 @media (min-width: 768px) { .titlescreen .tagline { font-size: 1.25rem; max-width: 60ch; } }
 .titlescreen .act { display: flex; flex-direction: column; align-items: center; }
@@ -535,7 +521,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .rubric td { font-size: 14px; }
 
 /* ---------- footer ---------- */
-.credits { padding: 48px var(--gutter) 64px; color: var(--muted); font-size: 14px; }
+.credits { padding: 150px var(--gutter) 64px; color: var(--muted); font-size: 14px; }
 .credits > div { max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 6px; }
 @media (min-width: 901px) { body[data-tab="home"] .credits { padding-left: max(var(--gutter), 96px); } }
 .credits a { display: inline-flex; align-items: center; min-height: 44px; }
@@ -548,7 +534,6 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .title .l, .hero-glow { animation: none; }
-  #rail, #progress { transition: none; }
   .kpanel, .gfx *, .dscene *, .ddots li { transition: none !important; }
   .rv [data-rv] { transform: none; transition: opacity 200ms linear; transition-delay: 0s; }
   .chart.in .dot { animation: dotin 200ms linear both; animation-delay: 0s; }

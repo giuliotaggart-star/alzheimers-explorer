@@ -750,16 +750,11 @@
     // a zero-size marker sits on the last letter's baseline, so the browser tells us where the baseline is
     letters[letters.length - 1].append(h('i', { class: 'bl', 'aria-hidden': 'true' }));
     const title = h('h1', { class: 'title', 'aria-label': data.meta.title || '', tabindex: '-1' }, letters);
-    const svg = s('svg', { class: 'hthread', 'aria-hidden': 'true', focusable: 'false' });
-    const shape = s('path', {});
-    svg.append(shape);
     // Start goes to the poll (the next section if there is no poll)
     const start = pill(hero.cta, () => go($('poll') ? 'poll' : nextId(def)));
     const sec = h('section', { class: 'sec titlescreen', id: def.id, 'data-id': def.id, 'aria-label': def.name, 'data-tint': def.tint || 'coral', 'data-glow-x': isNum(def.glowX) ? def.glowX : 50, 'data-glow-y': isNum(def.glowY) ? def.glowY : 100 },
       h('div', { class: 'hero-glow', 'aria-hidden': 'true' }),
-      svg,
       h('div', { class: 'wrap' }, title, para(hero.tagline, 'tagline'), h('div', { class: 'act' }, start)));
-    requestAnimationFrame(() => titleThread(sec, title, svg, shape));
     return sec;
   }
 
@@ -792,18 +787,62 @@
   /* The thread. A centre line through loose waypoints (one loop, then two or three wide curves across the lower half, behind the tagline,
      out through the bottom edge), turned into a filled shape: as thick as the L's foot where it starts, 2px from 160px on.
      The waypoints sway a few pixels on a 9 to 12 second loop and lean toward the pointer. Reduced motion: drawn once, still. */
-  function titleThread(sec, title, svg, shape) {
-    const lastL = title.lastElementChild;
-    if (!lastL) return;
-    let geo = null, drawn = still() ? 1 : 0, t0 = 0, raf = 0, lean = { x: 0, y: 0 }, aim = { x: 0, y: 0 };
+  /* ======================================================================================================
+     THE THREAD (site-wide round 2, part A). One solid 3px cream line for the whole home view, from the L of UNRAVEL to the footer:
+     a single SVG overlay as tall as the document holding a single path. It leaves the L, follows the title screen's curve, then runs
+     down a left gutter (along the lab stage's left edge while the stage is open), makes one loose loop beside each chapter opener,
+     and ends in a small coil in the footer. The whole path is one Catmull-Rom spline through waypoints, converted to cubic Beziers.
+     ====================================================================================================== */
+  const HT = { svg: null, path: null, bead: null, gaps: null, wp: [], static: null, knots: [], on: false, raf: 0, pending: 0, title: null, titleRoute: null,
+    tipY: 0, drawnY: 0, startAt: 0, lean: { x: 0, y: 0 }, aim: { x: 0, y: 0 }, geo: {}, ro: null, mo: null, log: null, lastD: '' };
+  const pageRect = (el) => { const r = el.getBoundingClientRect(); return { l: r.left + window.scrollX, t: r.top + window.scrollY, r: r.right + window.scrollX, b: r.bottom + window.scrollY, w: r.width, h: r.height }; };
+  const HT_WAVE_PERIOD = 12;     // seconds, inside the 10 to 14 asked for
+  const HT_WAVE_LENGTH = 1100;   // px of thread per wave
 
+  // Catmull-Rom through the points (direction at each point is the chord between its neighbours), as cubic Beziers
+  function htSpline(P, startDir) {
+    const n = P.length, d = (a, b) => Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const u = P.map((q, i) => {
+      if (i === 0) return startDir || { x: (P[1].x - q.x) / d(q, P[1]), y: (P[1].y - q.y) / d(q, P[1]) };
+      if (i === n - 1) return { x: (q.x - P[i - 1].x) / d(P[i - 1], q), y: (q.y - P[i - 1].y) / d(P[i - 1], q) };
+      const dx = P[i + 1].x - P[i - 1].x, dy = P[i + 1].y - P[i - 1].y, m = Math.hypot(dx, dy) || 1;
+      return { x: dx / m, y: dy / m };
+    });
+    const segs = [];
+    for (let i = 0; i < n - 1; i += 1) {
+      const k = d(P[i], P[i + 1]) / 3;
+      segs.push({ a: P[i], b: { x: P[i].x + u[i].x * k, y: P[i].y + u[i].y * k }, c: { x: P[i + 1].x - u[i + 1].x * k, y: P[i + 1].y - u[i + 1].y * k }, e: P[i + 1] });
+    }
+    return segs;
+  }
+  const bez = (g, t) => { const m = 1 - t, a = m * m * m, b = 3 * m * m * t, c = 3 * m * t * t, e = t * t * t; return { x: a * g.a.x + b * g.b.x + c * g.c.x + e * g.e.x, y: a * g.a.y + b * g.b.y + c * g.c.y + e * g.e.y }; };
+  const bezLen = (g) => { let L = 0, p = g.a; for (let k = 1; k <= 8; k += 1) { const q = bez(g, k / 8); L += Math.hypot(q.x - p.x, q.y - p.y); p = q; } return L; };
+  const f2 = (v) => v.toFixed(1);
+  window.__thread = { HT, bez, bezLen };   // read by the checks
+  window.__thread.frame = (now, still0) => htSpline(htFrame(now, !!still0), HT.geo.startDir);   // one frame of the path without painting it
+  function htPathD(segs, upTo) {   // the path up to (segment index, t): whole segments, then the last one split with de Casteljau
+    if (!segs.length) return '';
+    const last = upTo ? Math.min(upTo.i, segs.length - 1) : segs.length - 1, tt = upTo ? (upTo.i >= segs.length ? 1 : upTo.t) : 1;
+    let d = `M${f2(segs[0].a.x)} ${f2(segs[0].a.y)}`;
+    for (let i = 0; i < last; i += 1) { const g = segs[i]; d += `C${f2(g.b.x)} ${f2(g.b.y)} ${f2(g.c.x)} ${f2(g.c.y)} ${f2(g.e.x)} ${f2(g.e.y)}`; }
+    const g = segs[last];
+    if (tt >= 0.999) return d + `C${f2(g.b.x)} ${f2(g.b.y)} ${f2(g.c.x)} ${f2(g.c.y)} ${f2(g.e.x)} ${f2(g.e.y)}`;
+    if (tt <= 0.001) return d;
+    const lp = (p, q) => ({ x: p.x + (q.x - p.x) * tt, y: p.y + (q.y - p.y) * tt });
+    const ab = lp(g.a, g.b), bc = lp(g.b, g.c), ce = lp(g.c, g.e), abc = lp(ab, bc), bce = lp(bc, ce), m = lp(abc, bce);
+    return d + `C${f2(ab.x)} ${f2(ab.y)} ${f2(abc.x)} ${f2(abc.y)} ${f2(m.x)} ${f2(m.y)}`;
+  }
+
+  /* the title screen's own route (fitted title, the L's foot, the curve beside Start), in page coordinates; the engine continues it down the gutter */
+  function makeTitleRoute(sec, title) {
+    const lastL = title.lastElementChild;
+    const tagline = sec.querySelector('.tagline'), pillEl = sec.querySelector('.pill');
     function fit() {
       const vw = document.documentElement.clientWidth, vh = window.innerHeight;
       title.style.fontSize = '100px';
       const w100 = title.offsetWidth || 1;
       title.style.fontSize = Math.max(24, Math.min(100 * 0.92 * vw / w100, 0.46 * vh / 0.85)) + 'px';
     }
-    const tagline = sec.querySelector('.tagline'), pillEl = sec.querySelector('.pill');
     function measure() {
       const fs = parseFloat(getComputedStyle(title).fontSize);
       const f = footOfL(lastL.textContent);
@@ -873,80 +912,206 @@
         const p1 = { x: Math.max(30, e.x - 1.2 * R), y: e.y + 1.0 * R };
         const p2 = { x: Math.max(24, p1.x - 0.7 * R), y: p1.y + 1.9 * R };
         add(p1.x, p1.y, 1); add(p2.x, p2.y, 0.8);
-        add(Math.max(16, p2.x - 0.3 * R), Math.max(H + 170, p2.y + 2 * R), 0.2);
       } else {
         add(e.x - 1.6 * R, low(Math.min(e.y + 0.7 * R, H - 0.9 * R)), 1);
         add(Math.max(W * 0.36, 40), low(Math.min(H * 0.93, e.y + 1.2 * R)), 1);
-        add(Math.max(W * 0.30, 30), H + 170, 0.3);
       }
       return pts;
     }
-    // sway the guide points, then rebuild ONE smooth curve through them (cubic segments whose handles are mirrored at every join)
-    function build(time, lx, ly) {
-      const g = guides(geo);
-      const p = g.map((q, i) => {
-        const ph = i * 1.7, per = 9 + (i % 4);          // 9 to 12 second loops
-        const sw = still() ? 0 : 4 * q.w;
-        return { x: q.x + sw * Math.sin(time / per * 2 * Math.PI + ph) + (lx || 0) * q.w, y: q.y + sw * Math.cos(time / (per + 1.5) * 2 * Math.PI + ph * 1.3) + (ly || 0) * q.w };
-      });
-      const n = p.length, dist = (a, b) => Math.hypot(b.x - a.x, b.y - a.y) || 1;
-      const dir = p.map((q, i) => {                      // the direction at each point: the bisector of its two neighbours
-        if (i === 0) return { x: Math.cos(geo.ang), y: Math.sin(geo.ang) };   // leave along the foot's own direction
-        if (i === n - 1) { const u = { x: q.x - p[i - 1].x, y: q.y - p[i - 1].y }, m = Math.hypot(u.x, u.y) || 1; return { x: u.x / m, y: u.y / m }; }
-        const a = { x: (q.x - p[i - 1].x) / dist(p[i - 1], q), y: (q.y - p[i - 1].y) / dist(p[i - 1], q) };
-        const b = { x: (p[i + 1].x - q.x) / dist(q, p[i + 1]), y: (p[i + 1].y - q.y) / dist(q, p[i + 1]) };
-        const u = { x: a.x + b.x, y: a.y + b.y }, m = Math.hypot(u.x, u.y) || 1;
-        return { x: u.x / m, y: u.y / m };
-      });
-      let d = `M${p[0].x.toFixed(2)} ${p[0].y.toFixed(2)}`;
-      for (let i = 0; i < n - 1; i += 1) {
-        const k = dist(p[i], p[i + 1]) / 3;
-        d += `C${(p[i].x + dir[i].x * k).toFixed(2)} ${(p[i].y + dir[i].y * k).toFixed(2)} ${(p[i + 1].x - dir[i + 1].x * k).toFixed(2)} ${(p[i + 1].y - dir[i + 1].y * k).toFixed(2)} ${p[i + 1].x.toFixed(2)} ${p[i + 1].y.toFixed(2)}`;
-      }
-      return d;
-    }
-    svg._build = build;                                   // kept so the curve can be sampled and checked
-    function paint(time) {
-      if (!geo) return;
-      shape.setAttribute('d', build(time, lean.x, lean.y));
-      // draw-in: reveal the line along its length; once drawn, no dash at all (so the end cap is never clipped)
-      if (drawn >= 1) { shape.removeAttribute('stroke-dasharray'); shape.removeAttribute('stroke-dashoffset'); return; }
-      const len = shape.getTotalLength();
-      shape.setAttribute('stroke-dasharray', `${len} ${len}`);
-      shape.setAttribute('stroke-dashoffset', String(len * (1 - drawn)));
-    }
-    function layout() {
+    const route = () => {
       fit();
-      geo = measure();
-      svg.setAttribute('width', geo.W); svg.setAttribute('height', geo.H + 170);
-      svg.setAttribute('viewBox', `0 0 ${geo.W} ${geo.H + 170}`);
-      paint(performance.now() / 1000);
-    }
-    // keep going while the title screen is on show
-    let visible = true;
-    const loop = (now) => {
-      raf = 0;
-      if (!sec.isConnected) return;
-      if (drawn < 1) { drawn = Math.min(1, (now - t0) / 1400); drawn = 1 - Math.pow(1 - drawn, 3); }
-      lean.x += (aim.x - lean.x) * 0.04; lean.y += (aim.y - lean.y) * 0.04;
-      paint(now / 1000);
-      if (visible && !still()) raf = requestAnimationFrame(loop);
+      const gm = measure(), sp = pageRect(sec);
+      const pts = guides(gm).map((q) => ({ x: q.x + sp.l, y: q.y + sp.t, amp: 4 * q.w, fixed: q.w === 0 }));
+      // waypoints bunched closer than 9px make the spline pinch: keep the first of any such pair
+      for (let i = pts.length - 1; i > 0; i -= 1) if (Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y) < 9) pts.splice(i, 1);
+      return { pts, ang: gm.ang, bottom: sp.b };
     };
-    const kick = () => { if (!raf) raf = requestAnimationFrame(loop); };
+    return { fit, route };
+  }
 
-    layout();
-    if (document.fonts) { document.fonts.load('200px "Bagel Fat One"').then(() => layout()); document.fonts.ready.then(() => layout()); }
-    window.addEventListener('resize', () => { layout(); });
-    window.addEventListener('load', () => setTimeout(layout, 50));
-    if ('ResizeObserver' in window) { let lastBox = ''; new ResizeObserver(() => { const b = title.getBoundingClientRect(); const k = [b.left, b.top, b.width, b.height].map(Math.round).join(); if (k !== lastBox) { lastBox = k; layout(); } }).observe(sec.querySelector('.wrap')); }
-    if (still()) { drawn = 1; paint(0); return; }
-    drawn = 0;
-    // draw in once the letters have landed (last letter: 6 x 70ms + 600ms)
-    setTimeout(() => { layout(); t0 = performance.now(); kick(); }, 1100);
-    if ('IntersectionObserver' in window) new IntersectionObserver((es) => { visible = es[0].isIntersecting; if (visible) kick(); }).observe(sec);
-    if (window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches) {
-      window.addEventListener('pointermove', (e) => { const r = sec.getBoundingClientRect(); aim = { x: ((e.clientX - r.left) / r.width - 0.5) * 12, y: ((e.clientY - r.top) / Math.max(1, r.height) - 0.5) * 12 }; }, { passive: true });
+  /* the waypoints for the whole page, in page coordinates */
+  function htWaypoints() {
+    const W = document.documentElement.clientWidth, phone = W < 600;
+    const gx = phone ? 10 : Math.max(20, 0.035 * W), minR = phone ? 24 : 40;
+    const wp = [];
+    const add = (x, y, amp, fixed, tag) => { const q = { x, y, amp: amp || 0, fixed: !!fixed }; if (tag) q.tag = tag; wp.push(q); return q; };
+    HT.geo = { W, phone, gx, minR };
+    // 1. the title screen: out of the L's foot, round the curve beside Start, then across to the gutter
+    let ang = 0;
+    if (HT.titleRoute) {
+      const tr = HT.titleRoute.route();
+      tr.pts.forEach((q) => add(q.x, q.y, q.amp, q.fixed));
+      ang = tr.ang;
+      const last = wp[wp.length - 1], Hs = tr.bottom;
+      add(gx + (last.x - gx) * 0.5, Math.max(last.y + 70, Hs + 30), 5);
+      add(gx, Hs + 240, 5);
+    } else add(gx, 0, 0, true);
+    HT.geo.startDir = { x: Math.cos(ang), y: Math.sin(ang) };
+    const gutterTo = (y) => {   // straight down the gutter; a point every 260px so the wave has something to move
+      let cy = wp[wp.length - 1].y;
+      if (y <= cy) return;
+      while (cy + 300 < y) { cy += 260; add(gx, cy, 5); }
+      add(gx, y, 5);
+    };
+    // 2. everything the thread meets on the way down, in page order
+    const events = [];
+    document.querySelectorAll('main .sec').forEach((sec, si) => {
+      if (si === 0) return;
+      const opener = sec.querySelector('.opener');
+      if (opener) {
+        const o = pageRect(opener), kids = [...opener.querySelectorAll('.okick, .otitle, .oline')].map(pageRect);
+        const tb = kids.length ? Math.max(...kids.map((k) => k.b)) : o.t + o.h * 0.4;
+        events.push({ type: 'loop', y: tb + 44, bottom: o.b - 30 });
+      }
+      const stage = sec.querySelector('.stage');
+      if (stage) { const st = pageRect(stage); events.push({ type: 'stage', y: st.t - 110, rect: st }); }
+      if (HT.knotsAt) HT.knotsAt(sec, events);
+    });
+    events.sort((a, b) => a.y - b.y);
+    events.forEach((ev) => {
+      if (ev.type === 'loop') {
+        // one loose, wide loop: a prolate trochoid, which crosses itself once and never bends tighter than the minimum radius
+        const avail = ev.bottom - ev.y;
+        let r = Math.min(phone ? 62 : 110, W * 0.085);
+        const pOf = (rr) => Math.max(2, rr - Math.sqrt(1.06 * minR * rr));
+        while (r > minR * 1.5 && 2 * Math.PI * pOf(r) > avail) r -= 4;
+        const p = pOf(r), y0 = Math.max(ev.y, wp[wp.length - 1].y + 40);
+        gutterTo(y0);
+        for (let th = Math.PI + Math.PI / 9; th <= 3 * Math.PI + 1e-6; th += Math.PI / 9) add(gx + r * (1 + Math.cos(th)), y0 + p * (th - Math.PI) - r * Math.sin(th), 10);
+      } else if (ev.type === 'stage') {
+        const st = ev.rect, xs = st.l + 2, y0 = Math.max(st.t - 110, wp[wp.length - 1].y + 40), dx = xs - gx;
+        gutterTo(y0);
+        add(gx + dx * 0.35, st.t - 62, 3); add(xs, st.t + 14, 2);
+        for (let y = st.t + 260; y < st.b - 120; y += 260) add(xs, y, 3);
+        add(xs, st.b - 14, 2); add(gx + dx * 0.35, st.b + 50, 3); add(gx, st.b + 110, 3);
+      } else if (ev.type === 'knot' && HT.knotWaypoints) HT.knotWaypoints(ev, wp, add, gutterTo);
+    });
+    // 3. the footer: down the gutter and a small loose coil
+    const credits = document.getElementById('credits');
+    if (credits) {
+      const c = pageRect(credits), y0 = c.t + 40, rc = phone ? 38 : 62;   // the coil's tightest part comes out at about 0.7 of this radius
+      gutterTo(y0);
+      for (let th = Math.PI + Math.PI / 9; th <= 3.3 * Math.PI; th += Math.PI / 9) add(gx + rc * (1 + Math.cos(th)), y0 + 0.16 * rc * (th - Math.PI) - rc * Math.sin(th), 6);
+      HT.geo.footerBottom = c.b;
     }
+    // arc position of each waypoint (for the travelling wave)
+    let cum = 0;
+    wp.forEach((q, i) => { if (i) cum += Math.hypot(q.x - wp[i - 1].x, q.y - wp[i - 1].y); q.cum = cum; q.x0 = q.x; q.y0 = q.y; });
+    return wp;
+  }
+
+  // the path for one frame: the waypoints moved by the wave (and the pointer lean at the title), then one spline through them
+  function htFrame(now, still0) {
+    const wp = HT.wp, vh = window.innerHeight, sy = window.scrollY, t = now / 1000;
+    const lo = sy - vh, hi = sy + 2 * vh, edge = 0.5 * vh;
+    const P = wp.map((q) => {
+      if (still0 || q.fixed || !q.amp) return { x: q.x0, y: q.y0 };
+      const outside = q.y0 < lo ? lo - q.y0 : q.y0 > hi ? q.y0 - hi : 0;
+      const w = outside >= edge ? 0 : 1 - (outside / edge) * (outside / edge) * (3 - 2 * outside / edge);   // 1 inside, easing to 0 half a screen outside
+      if (!w) return { x: q.x0, y: q.y0 };
+      const ph = 2 * Math.PI * (t / HT_WAVE_PERIOD - q.cum / HT_WAVE_LENGTH);
+      const lean = q.y0 < (HT.geo.titleBottom || 0) ? 1 : 0;
+      return { x: q.x0 + q.amp * w * Math.sin(ph) + HT.lean.x * lean, y: q.y0 + q.amp * 0.5 * w * Math.cos(ph + 1) + HT.lean.y * lean };
+    });
+    return HT.knotsFrame ? HT.knotsFrame(P, now, still0) : P;
+  }
+  // the static table: segment and t at every sample, with the running maximum of y, so a y-position maps to a place on the thread
+  function htTable(segs) {
+    const rows = []; let env = -1e9;
+    segs.forEach((g, i) => { for (let k = 0; k < 8; k += 1) { const q = bez(g, k / 8); env = Math.max(env, q.y); rows.push({ i, t: k / 8, env }); } });
+    return rows;
+  }
+  const htAt = (rows, y) => { if (!rows.length) return { i: 0, t: 0 }; if (y >= rows[rows.length - 1].env) return { i: 1e9, t: 1 }; let lo = 0, hi = rows.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (rows[m].env >= y) hi = m; else lo = m + 1; } return { i: rows[lo].i, t: rows[lo].t }; };
+
+  function htLayout() {
+    HT.pending = 0;
+    if (!HT.on || !HT.svg) return;
+    const secs = document.querySelectorAll('main .sec');
+    if (!secs.length) return;
+    HT.wp = htWaypoints();
+    const sp = HT.title ? pageRect(HT.title.sec) : null;
+    HT.geo.titleBottom = sp ? sp.b : 0;
+    const P0 = HT.wp.map((q) => ({ x: q.x0, y: q.y0 }));
+    HT.segs0 = htSpline(HT.knotsStatic ? HT.knotsStatic(P0) : P0, HT.geo.startDir);
+    HT.table = htTable(HT.segs0);
+    const h = Math.max(document.documentElement.scrollHeight, HT.geo.footerBottom || 0);
+    HT.svg.setAttribute('width', HT.geo.W); HT.svg.setAttribute('height', h); HT.svg.style.height = h + 'px';
+    HT.svg.setAttribute('viewBox', `0 0 ${HT.geo.W} ${h}`);
+    if (HT.drawnY === 0 && HT.wp.length) HT.drawnY = HT.wp[0].y0;
+    htPaint(performance.now());
+  }
+  function htPaint(now) {
+    if (!HT.on || !HT.wp.length) return;
+    const reduce = still();
+    const P = htFrame(now, reduce);
+    const segs = htSpline(P, HT.geo.startDir);
+    HT.segs = segs; HT.P = P;
+    const full = reduce || HT.drawnY >= (HT.table.length ? HT.table[HT.table.length - 1].env : 0) - 0.5;
+    const upTo = full ? null : htAt(HT.table, HT.drawnY);
+    HT.upTo = upTo;
+    const d = htPathD(segs, upTo);
+    if (d !== HT.lastD) { HT.path.setAttribute('d', d); HT.lastD = d; }
+    // the bead rides the thread at the reading position
+    const yb = Math.min(window.scrollY + 0.5 * window.innerHeight, full ? 1e9 : HT.drawnY), at = htAt(HT.table, yb), g = segs[Math.min(at.i, segs.length - 1)];
+    if (g) { const q = bez(g, at.i >= segs.length ? 1 : at.t); HT.bead.setAttribute('cx', f2(q.x)); HT.bead.setAttribute('cy', f2(q.y)); }
+    if (HT.knotsPaint) HT.knotsPaint(now);
+    if (HT.log) HT.log.push({ t: now, drawnY: HT.drawnY, len: HT.path.getTotalLength ? HT.path.getTotalLength() : 0 });
+  }
+  function htTick(now) {
+    HT.raf = 0;
+    if (!HT.on) return;
+    const vh = window.innerHeight;
+    if (now >= HT.startAt) {
+      // it unspools as you scroll: the tip leads the bottom of the viewport by about 15% of the screen, eased, and never goes back
+      HT.tipY = Math.max(HT.tipY, window.scrollY + vh * 1.15);
+      HT.drawnY = Math.max(HT.drawnY, HT.drawnY + (HT.tipY - HT.drawnY) * 0.07);
+      if (HT.tipY - HT.drawnY < 0.6) HT.drawnY = HT.tipY;
+    }
+    HT.lean.x += (HT.aim.x - HT.lean.x) * 0.04; HT.lean.y += (HT.aim.y - HT.lean.y) * 0.04;
+    htPaint(now);
+    if (!still() && !document.hidden) HT.raf = requestAnimationFrame(htTick);
+  }
+  const htSchedule = () => { if (!HT.on || HT.pending) return; HT.pending = requestAnimationFrame(() => htLayout()); };
+  function threadStart() {
+    if (state.tab !== 'home') return;
+    threadStop();
+    HT.on = true;
+    const NS = SVG_NS;
+    HT.svg = document.createElementNS(NS, 'svg'); HT.svg.id = 'homethread'; HT.svg.setAttribute('aria-hidden', 'true'); HT.svg.setAttribute('focusable', 'false');
+    HT.path = document.createElementNS(NS, 'path'); HT.path.setAttribute('class', 'thread');
+    HT.gaps = document.createElementNS(NS, 'g'); HT.gaps.setAttribute('class', 'gaps');
+    HT.bead = document.createElementNS(NS, 'circle'); HT.bead.setAttribute('class', 'bead'); HT.bead.setAttribute('r', '6');
+    HT.svg.append(HT.path, HT.gaps, HT.bead);
+    document.body.append(HT.svg);
+    HT.drawnY = 0; HT.tipY = 0; HT.lastD = '';
+    HT.startAt = performance.now() + (still() ? 0 : 1100);   // the letters land first
+    const first = document.querySelector('main .titlescreen');
+    const title = first && first.querySelector('.title');
+    HT.title = first && title ? { sec: first, title } : null;
+    HT.titleRoute = HT.title ? makeTitleRoute(first, title) : null;
+    if ('ResizeObserver' in window) {
+      HT.ro = new ResizeObserver(() => htSchedule());
+      const view = document.querySelector('main .view');
+      if (view) { HT.ro.observe(view); view.querySelectorAll('.sec').forEach((x) => HT.ro.observe(x)); }
+      HT.ro.observe(document.documentElement);
+    }
+    window.addEventListener('resize', htSchedule);
+    if (document.fonts) { document.fonts.ready.then(htSchedule); document.fonts.load('200px "Bagel Fat One"').then(htSchedule); }
+    if (window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches) window.addEventListener('pointermove', htPointer, { passive: true });
+    document.addEventListener('visibilitychange', htVis);
+    htLayout();
+    if (still()) { HT.drawnY = 1e9; htPaint(0); } else HT.raf = requestAnimationFrame(htTick);
+  }
+  function htPointer(e) { const s0 = HT.title && HT.title.sec.getBoundingClientRect(); if (!s0 || s0.bottom < 0) return; HT.aim = { x: (e.clientX / window.innerWidth - 0.5) * 12, y: (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 12 }; }
+  function htVis() { if (!document.hidden && HT.on && !HT.raf && !still()) HT.raf = requestAnimationFrame(htTick); }
+  function threadStop() {
+    HT.on = false;
+    if (HT.raf) cancelAnimationFrame(HT.raf); HT.raf = 0;
+    if (HT.pending) cancelAnimationFrame(HT.pending); HT.pending = 0;
+    if (HT.ro) { HT.ro.disconnect(); HT.ro = null; }
+    window.removeEventListener('resize', htSchedule); window.removeEventListener('pointermove', htPointer); document.removeEventListener('visibilitychange', htVis);
+    if (HT.svg) { HT.svg.remove(); HT.svg = null; }
+    HT.wp = [];
   }
 
   /* 004 · the data: a five-step drawn explainer on the left, a decorative looping film beside it (below it on a phone).
@@ -1358,12 +1523,8 @@
     const pv = data.pivot || {};
     const cells = list(data.cellTypes);
     const sec = h('section', { class: 'sec insights', id: def.id, 'data-id': def.id, 'aria-label': def.name, 'data-tint': def.tint || 'coral', 'data-glow-x': isNum(def.glowX) ? def.glowX : 50, 'data-glow-y': isNum(def.glowY) ? def.glowY : 100 });
-    const thread = s('svg', { class: 'ithread', 'aria-hidden': 'true', focusable: 'false' });
-    const line = s('path', { pathLength: 1000 });
-    thread.append(line);
-    const K = items.map(() => ({ amt: 1, open: false, tween: 0, y: 0 }));   // each knot: how much of its loop is left (1 = loop, 0 = pulled straight)
+    const K = items.map(() => ({ open: false }));   // which knots are open
     const seen = new Set();
-    let geo = null, drawnY = 0, drawFrame = 0;
     const screens = [];
     const gfxOf = [gfxCauses, gfxProteins, gfxCells, gfxSmudge];
     const knotAnim = [];
@@ -1385,8 +1546,8 @@
         h('div', { class: 'inext' }, next));
       screens.push({ el, g, panel, btn, it });
     });
-    sec.append(thread, ...screens.map((x) => x.el));
-    sec._state = () => ({ drawnY, seen: [...seen], geo: geo && { H: geo.H, bottoms: geo.bottoms } });   // read by the checks
+    sec.append(...screens.map((x) => x.el));
+    sec._state = () => ({ seen: [...seen] });   // read by the checks
 
     // the panel for each knot: the title, then what the data file says; insight 2 also runs a short drawing of each protein
     function knotBody(knot, i) {
@@ -1412,79 +1573,17 @@
       setTimeout(() => { if (!K[i].open) return; show(1); mark(1); a.scenes[1].reveal(2, 1100); }, 1700);
     }
 
-    /* ---------- the thread: one line down the left of all four screens, with a loop at each knot ---------- */
-    function layout() {
-      const sr = sec.getBoundingClientRect();
-      const wide = window.innerWidth >= 900;
-      geo = { W: sr.width, H: sr.height, X: wide ? 64 : 12, R: wide ? 22 : 15, bottoms: [], tops: [] };
-      screens.forEach((sc, i) => {
-        const r = sc.el.getBoundingClientRect();
-        geo.tops[i] = r.top - sr.top; geo.bottoms[i] = r.bottom - sr.top;
-        if (sc.btn) { const b = sc.btn.getBoundingClientRect(); K[i].y = b.top + b.height / 2 - sr.top; } else K[i].y = 0;
-      });
-      thread.setAttribute('width', geo.W); thread.setAttribute('height', geo.H); thread.setAttribute('viewBox', `0 0 ${geo.W} ${geo.H}`);
-      paintThread();
-    }
-    function pathD() {
-      const { X, R, H } = geo, pts = [{ x: X, y: 0 }];
-      K.forEach((k, i) => {
-        if (!k.y) return;
-        pts.push({ x: X, y: k.y - 50 });
-        const r = R * k.amt;
-        if (r > 0.6) {
-          pts.push({ x: X, y: k.y });
-          for (let a = 30; a <= 360; a += 30) { const t = a * Math.PI / 180; pts.push({ x: X + r - r * Math.cos(t), y: k.y + r * Math.sin(t) }); }
-        } else pts.push({ x: X, y: k.y });
-        pts.push({ x: X, y: k.y + 50 });
-      });
-      pts.push({ x: X, y: H });
-      return smoothPath(pts, { x: 0, y: 1 });
-    }
-    // where along the line (0 to 1) a given height is reached
-    function fractionAt(y) {
-      const L = line.getTotalLength(), N = 160;
-      for (let i = 0; i <= N; i += 1) { if (line.getPointAtLength(L * i / N).y >= y) return i / N; }
-      return 1;
-    }
-    function paintThread() {
-      if (!geo) return;
-      line.setAttribute('d', pathD());
-      const f = still() ? 1 : Math.min(1, fractionAt(drawnY));
-      line.setAttribute('stroke-dasharray', '1000 1000');
-      line.setAttribute('stroke-dashoffset', String(1000 * (1 - f)));
-    }
-    // draw the thread on, down to the bottom of screen i (immediately in reduced motion)
-    function drawTo(i, ms) {
-      if (!geo) return;
-      const target = geo.bottoms[i] - 8;
-      if (target <= drawnY) return;
-      cancelAnimationFrame(drawFrame);
-      if (still() || !ms) { drawnY = target; paintThread(); return; }
-      const from = drawnY, t0 = performance.now();
-      const step = (now) => { const t = Math.min(1, (now - t0) / ms); drawnY = lerp(from, target, easeIO(t)); paintThread(); if (t < 1) drawFrame = requestAnimationFrame(step); };
-      drawFrame = requestAnimationFrame(step);
-    }
     function goScreen(i) {
-      drawTo(i, 900);
       const el = screens[i].el;
       scrollToY(topOf(el), () => { const hd = el.querySelector('h2'); if (hd) hd.focus({ preventScroll: true }); });
     }
-
-    /* ---------- the knot: pressing it pulls the loop straight in 400ms and opens a panel; pressing again closes it ---------- */
-    function tweenKnot(i, to) {
-      const k = K[i]; cancelAnimationFrame(k.tween);
-      const from = k.amt, t0 = performance.now();
-      if (still()) { k.amt = to; paintThread(); return; }
-      const step = (now) => { const t = Math.min(1, (now - t0) / 400); k.amt = lerp(from, to, easeIO(t)); paintThread(); if (t < 1) k.tween = requestAnimationFrame(step); };
-      k.tween = requestAnimationFrame(step);
-    }
+    // the knot button opens and closes its panel (the thread's own part in it arrives in part B)
     function toggleKnot(i) {
       const k = K[i], sc = screens[i];
       k.open = !k.open;
       sc.btn.setAttribute('aria-expanded', String(k.open));
       sc.panel.hidden = !k.open;
       sc.el.classList.toggle('knot-open', k.open);
-      tweenKnot(i, k.open ? 0 : 1);
       if (k.open) playKnot(i);
     }
     sec.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { const i = K.findIndex((k) => k.open); if (i >= 0) { toggleKnot(i); screens[i].btn.focus(); } } });
@@ -1493,20 +1592,15 @@
     function seenScreen(i) {
       if (seen.has(i)) return;
       seen.add(i);
-      drawTo(i, 1200);
       if (still()) screens[i].g.final(); else screens[i].g.play();
     }
     const inView = (el) => { const r = el.getBoundingClientRect(), vh = window.innerHeight || 800; const vis = Math.min(r.bottom, vh) - Math.max(r.top, 0); return vis >= 0.6 * Math.min(r.height, vh); };
     const check = () => { if (!sec.isConnected) return; screens.forEach((sc, i) => { if (!seen.has(i) && inView(sc.el)) seenScreen(i); }); };
     requestAnimationFrame(() => {
-      layout(); drawnY = still() ? geo.H : 0;
-      if (still()) { screens.forEach((sc) => sc.g.final()); paintThread(); }
+      if (still()) { screens.forEach((sc) => sc.g.final()); }
       screens.forEach((sc, i) => { sc.el.dataset.seen = ''; });
       if ('IntersectionObserver' in window) { const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) seenScreen(Number(e.target.dataset.i)); }), { threshold: 0.6 }); screens.forEach((sc) => io.observe(sc.el)); }
       window.addEventListener('scroll', check, { passive: true }); setTimeout(check, 1200);
-      window.addEventListener('resize', layout);
-      if ('ResizeObserver' in window) new ResizeObserver(() => layout()).observe(sec);
-      if (document.fonts) document.fonts.ready.then(layout);
       // a screen already filling the view when the page opens counts as seen
       check();
     });
@@ -1866,7 +1960,6 @@
     // the slim bar: three numbered investigations on the left, the five steps as a progress rule on the right
     const invSeg = h('div', { class: 'stinv', role: 'group', 'aria-label': LABK().heading || '' }, cases.map((c, i) => h('button', { type: 'button', class: 'sgmb', 'aria-pressed': String(c.id === id), 'data-k': 'seg-' + c.id, onclick: () => { if (c.id !== id) labOpen(c.id, { quiet: true }); } }, dm(pad2(i + 1)))));
     const ruleBtns = names.map((nm, k) => h('button', { type: 'button', class: 'strule', 'data-k': 'rule-' + k, onclick: () => ctx.goStep(k) }, h('span', { class: 'sru' }, pad2(k + 1)), h('span', { class: 'srn', text: nm })));
-    const bead = h('span', { class: 'bead', 'aria-hidden': 'true' });
     const ruleScroll = ruleBtns[0] ? ruleBtns[0].parentElement : null;
     const rhead = h('div', { class: 'rhead' });
     const rbody = h('div', { class: 'rbody' });
@@ -1874,7 +1967,6 @@
     const vis = h('section', { class: 'vis', 'aria-label': cs.plainTitle });
     const read = h('section', { class: 'read' }, rhead, rbody, rfoot);
     const stage = h('div', { class: 'stage', 'data-inv': id, 'data-step': '0' },
-      h('div', { class: 'sthread', 'aria-hidden': 'true' }, bead),
       h('div', { class: 'stbar' }, invSeg, h('div', { class: 'strules' }, ruleBtns)),
       h('div', { class: 'stbody' }, vis, read));
     const ctx = {
@@ -1889,7 +1981,6 @@
         stage.dataset.step = String(i);
         ruleBtns.forEach((b, k) => { b.disabled = k > st.max; b.classList.toggle('on', k === i); b.classList.toggle('done', k < i || (k <= st.max && k !== i)); if (k === i) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); });
         invSeg.querySelectorAll('.sgmb').forEach((b, k) => b.setAttribute('aria-pressed', String(cases[k].id === id)));
-        bead.style.top = `${((i + 0.5) / names.length) * 100}%`;
         requestAnimationFrame(() => { const strip = ruleBtns[i] && ruleBtns[i].parentElement; if (strip && strip.scrollWidth > strip.clientWidth) { const sb = strip.getBoundingClientRect(), bb = ruleBtns[i].getBoundingClientRect(); const left = bb.left - sb.left + strip.scrollLeft - (strip.clientWidth - bb.width) / 2; strip.scrollTo({ left: Math.max(0, left), behavior: still() ? 'auto' : 'smooth' }); } });
         rhead.replaceChildren(dm(pad2(i + 1), 'rnum'), h('span', { class: 'rstep', text: names[i] }));
         (ctx.cache.pipeTimers || []).forEach(clearTimeout); ctx.cache.pipeTimers = [];
@@ -2614,31 +2705,20 @@
       if (state.tab !== 'home' || !homeSecs.length) { document.body.classList.remove('past-title'); return; }
       const titleEl = $(homeSecs[0].id);
       document.body.classList.toggle('past-title', !!titleEl && titleEl.getBoundingClientRect().bottom < 64);
-      // the rail and the phone progress line stay hidden on the title screen; they fade in once the next section is 30% on screen
-      const nextEl = homeSecs[1] ? $(homeSecs[1].id) : null;
-      const stageEl = document.querySelector('.stage');
-      if (stageEl) { const r = stageEl.getBoundingClientRect(), vis = Math.min(r.bottom, window.innerHeight) - Math.max(r.top, 0); document.body.classList.toggle('stage-on', vis > 0.4 * Math.min(r.height, window.innerHeight)); } else document.body.classList.remove('stage-on');
-      document.body.classList.toggle('rail-on', !nextEl || nextEl.getBoundingClientRect().top < window.innerHeight * 0.7);
       const { idx, frac } = sectionAtMid();
-      const p = homeSecs.length > 1 ? Math.min(1, (idx + frac) / (homeSecs.length - 1)) : 1;
-      $('rail').style.setProperty('--p', p);
-      $('progress').style.setProperty('--p', p);
       const cur = homeSecs[idx];
       if (cur.id !== state.cur) {
         state.cur = cur.id;
-        document.querySelectorAll('.rdot').forEach((a) => { if (a.dataset.id === cur.id) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
         if (parseHash().key !== cur.id) history.replaceState(null, '', hashFor(cur.id));
       }
     });
   }
   function setupHome() {
     teardownHome();
-    $('rail').replaceChildren(h('ol', {}, homeSecs.map((d, i) => h('li', {}, h('a', { class: 'rdot', href: hashFor(d.id), 'data-id': d.id, 'aria-label': `${pad3(i + 1)} ${d.name}`, onclick: (ev) => { ev.preventDefault(); go(d.id); } }, h('span', { class: 'rname label', 'aria-hidden': 'true', text: `${pad3(i + 1)} · ${d.name}` }))))));
-    $('rail').setAttribute('aria-label', ui('sections'));
     state.cur = null;
     const secs = [...main.querySelectorAll('.sec')];
     if (secs[0]) glowTo(secs[0]);
-    if (!('IntersectionObserver' in window)) { secs.forEach((x) => x.classList.add('in')); trackScroll(); return; }
+    if (!('IntersectionObserver' in window)) { secs.forEach((x) => x.classList.add('in')); trackScroll(); threadStart(); return; }
     // reveal once, as each section arrives
     revealIO = new IntersectionObserver((entries) => entries.forEach((e) => {
       if (!e.isIntersecting) return;
@@ -2656,11 +2736,12 @@
     }, { threshold: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1] });
     secs.forEach((x) => glow.io.observe(x));
     trackScroll();
+    threadStart();
   }
   function teardownHome() {
     if (revealIO) { revealIO.disconnect(); revealIO = null; }
     if (glow.io) { glow.io.disconnect(); glow.io = null; }
-    $('rail').replaceChildren();
+    threadStop();
   }
   function setupPage() {
     teardownHome();
