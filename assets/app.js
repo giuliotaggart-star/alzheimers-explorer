@@ -1796,7 +1796,7 @@
       // the same circles travel to their positions in another measure
       setView(i, animate) { vi = i; drawFrame(); D.forEach((d) => place(d, animate !== false)); drawArrows(); ringPlace(true); meds.querySelectorAll('.med').forEach((m) => { m.style.opacity = medShown ? 1 : 0; }); },
       colourBy(map) { tint = map; D.forEach((d) => place(d, true)); },
-      hypothesis(dir, show) { hypDir = dir; drawArrows(); clipIn(hypEl, !!dir && show !== false, 900); },
+      hypothesis(dir, animate) { hypDir = dir; drawArrows(); if (!dir) { hypEl.style.opacity = 0; return; } if (animate === false) { hypEl.style.opacity = 1; hypEl.style.clipPath = 'none'; } else clipIn(hypEl, true, 900); },
       hideHypothesis() { hypEl.style.opacity = 0; },
       observed(show) { obsShown = show; drawArrows(); clipIn(obsEl, show, 900); },
       table(on) { tableBox.hidden = !on; svg.style.visibility = on ? 'hidden' : 'visible'; if (on) { tableBox.replaceChildren(statsTable(views[vi].Q)); } },
@@ -1845,7 +1845,8 @@
     const strip = readoutStrip();
     plot.onHover((d) => dcard.set(d));
     plot.onPins((p) => { st.pins = p; labSave(id); });
-    const plotArea = h('div', { class: 'vplotarea' }, plot.el);
+    const tableBtn = h('button', { type: 'button', class: 'link vtable', 'aria-pressed': 'false', 'data-k': 'table', onclick: () => { const on = tableBtn.getAttribute('aria-pressed') !== 'true'; tableBtn.setAttribute('aria-pressed', String(on)); plot.table(on); } }, LUI().common.showTable);
+    const plotArea = h('div', { class: 'vplotarea' }, plot.el, tableBtn);
     const plotPanel = h('div', { class: 'vplot' }, plotArea, dcard.el);
     const cases = list(data.caseStudies);
     // the slim bar: three numbered investigations on the left, the five steps as a progress rule on the right
@@ -1881,8 +1882,12 @@
         vis.replaceChildren(r.vis);
         rbody.replaceChildren(...list(r.read).flat(Infinity).filter(Boolean));
         // the readout strip sits under the plot on a wide screen and at the top of the reading panel on a phone
-        strip.el.remove();
-        if (ctx.wantStrip) { if (window.innerWidth < 900) rbody.prepend(strip.el); else plotPanel.insertBefore(strip.el, dcard.el); }
+        strip.el.remove(); if (ctx.captionEl) ctx.captionEl.remove();
+        ctx.captionEl = r.caption || null;
+        const phone = window.innerWidth < 900;
+        if (ctx.wantStrip) { if (phone) rbody.prepend(strip.el); else plotPanel.insertBefore(strip.el, dcard.el); }
+        if (ctx.captionEl) { if (phone) rbody.insertBefore(ctx.captionEl, ctx.wantStrip ? strip.el.nextSibling : rbody.firstChild); else plotPanel.insertBefore(ctx.captionEl, ctx.wantStrip ? strip.el : dcard.el); }
+        tableBtn.setAttribute('aria-pressed', 'false'); plot.table(false);
         rbody.scrollTop = 0;
         const p = r.pill || {};
         const pillEl = pill(p.label, p.onclick, { 'data-k': 'pill', 'aria-disabled': p.dim ? 'true' : null, class: 'pill' + (p.dim ? ' dim' : '') });
@@ -2128,6 +2133,85 @@
       vis: ctx.cache.pipe.el, after,
       read: [blocks, checkBlock],
       pill: { label: ui.pills.run, dim: !st.methodsOk, onclick: () => { if (!st.methodsOk) { checkBlock.scrollIntoView({ block: 'nearest' }); const b = seg.el.querySelector('button'); if (b) b.focus(); return; } ctx.next(); } },
+    };
+  };
+
+  /* ---------- step 04: the data, the test, and the verdict on the student's own hypothesis ---------- */
+  const labTints = (base) => { const bg = css('--bg', '#17171B'); return [base, hexMix(base.length === 7 ? base : '#FBE9CF', bg.length === 7 ? bg : '#17171B', 0.38), hexMix(base.length === 7 ? base : '#FBE9CF', bg.length === 7 ? bg : '#17171B', 0.62)]; };
+  LABSTEP[3] = function labStep4(ctx) {
+    const { cs, st, plot, strip } = ctx, ui = LUI(), L = LABK();
+    const S = ctx.S;
+    const two = list(cs.views).length > 1;
+    const S2 = two ? (ctx.cache.S2 = ctx.cache.S2 || labStats(cs, 1)) : null;
+    const cur = () => (st.second && S2 ? S2 : S);
+    const key = labVerdictKey(st.hyp, S.p, S.dir);
+    const vars = ctx.vars(st.hyp, S);
+    const V = (L.verdicts || {})[key] || {};
+    const verdict = h('div', { class: 'rblock reveal verdict' },
+      h('p', { class: 'vline1' }, V.decision), h('p', {}, fillNodes(V.body, vars)),
+      key === 'notSupported' && S.p < 0.1 ? h('p', {}, fillNodes(L.verdicts.notSupportedTrend, vars)) : null,
+      h('p', { class: 'soft' }, L.lockedNote));
+    const caption = h('div', { class: 'vcap' }, h('p', {}, fillNodes(cs.results.look, vars)), h('p', {}, fillNodes(cs.results.shows, vars)));
+    // CHECK: try to break the result
+    const checkOut = h('div', { class: 'chkout', 'aria-live': 'polite' });
+    const flickTimers = [];
+    const kindsOf = (mode) => { const k = { age: 'age', sex: 'sex', apoe: 'apoe4' }[mode]; return { k, kinds: [...new Set(data.donors.map((d) => String(d[k])))].sort() }; };
+    function renderCheck(mode) {
+      flickTimers.splice(0).forEach(clearTimeout);
+      checkOut.replaceChildren();
+      st.check = mode; ctx.save();
+      if (mode === 'none') { plot.colourBy(null); return; }
+      const V2 = cur();
+      if (mode === 'resample') {
+        plot.colourBy(null);
+        const R = labResample(cs, V2), v2 = ctx.vars(st.second ? null : st.hyp, V2);
+        const fig = dm('', 'rsfig');
+        const line = h('div', { class: 'rsline' }, h('p', {}, fillNodes(L.resample, v2)), h('p', { class: 'soft' }, L.resampleExplain));
+        const sign = (x) => (x > 0 ? '+' : x < 0 ? '-' : '') + num(Math.abs(x), V2.dec + 1);
+        if (still()) { checkOut.append(line); return; }
+        line.hidden = true;
+        checkOut.append(h('div', { class: 'rsflick' }, fig), line);
+        R.first5.forEach((x, i) => flickTimers.push(setTimeout(() => dmSet(fig, sign(x), true), i * 260)));
+        flickTimers.push(setTimeout(() => { line.hidden = false; }, 5 * 260 + 200));
+        return;
+      }
+      const { k, kinds } = kindsOf(mode);
+      const tints = labTints(plot.cellColour);
+      const tintOf = new Map(kinds.map((x, i) => [x, tints[Math.min(i, tints.length - 1)]]));
+      plot.colourBy(new Map(data.donors.map((d) => [d.id, tintOf.get(String(d[k]))])));
+      const legend = h('p', { class: 'legend' }, kinds.map((x) => h('span', {}, h('i', { class: 'ldot', style: `background:${tintOf.get(x)}` }), x)));
+      const groups = V2.Q.groups;
+      const table = h('table', { class: 'cnt' }, h('thead', {}, h('tr', {}, h('th', { scope: 'col', text: ui.common.donors }), kinds.map((x) => h('th', { scope: 'col', text: x })))),
+        h('tbody', {}, groups.map((g) => h('tr', {}, h('th', { scope: 'row', text: g.name }), kinds.map((x) => h('td', { text: String(g.rows.filter((r) => String(r.donor[k]) === x).length) }))))));
+      const lines = [V2.first, V2.last].map((g) => { const counts = kinds.map((x) => ({ x, n: g.rows.filter((r) => String(r.donor[k]) === x).length })).sort((a, b) => b.n - a.n)[0]; return g.n && counts.n / g.n > 0.7 ? h('p', { class: 'lop' }, fill(L.lopsided, { group: g.name, kind: counts.x, variable: ui.check[mode] })) : null; });
+      checkOut.append(legend, table, ...lines.filter(Boolean));
+    }
+    const chk = segmented({ label: ui.check.label, name: 'chk', value: st.check || 'none', options: ['none', 'age', 'sex', 'apoe', 'resample'].map((id) => ({ id, label: ui.check[id] })), onChange: (id) => renderCheck(id) });
+    const expl = h('div', { class: 'rblock reveal expl', hidden: true });
+    const buildExpl = () => { const v2 = ctx.vars(null, S2); expl.replaceChildren(monoLabel(L.exploratoryLabel, 'p'), h('p', {}, fillNodes(cs.results.exploratory, v2)), h('p', {}, fillNodes(cs.results.exploratoryShows, v2))); expl.hidden = false; expl.classList.add('in'); };
+    function showSecond(animate) {
+      plot.hideHypothesis(); plot.setView(1, animate); strip.update(S2, animate); plot.observed(true); buildExpl(); caption.hidden = true;   // the caption describes the first gene; the exploratory text takes over
+      if (ctx.pillEl) ctx.pillEl.textContent = ui.pills.discuss;
+    }
+    const after = () => {
+      if (st.hyp) plot.hypothesis(st.hyp, false);
+      const finish = () => { plot.observed(true); verdict.classList.add('in'); st.revealed = true; st.verdict = key; ctx.save(); };
+      if (st.revealed || still()) {
+        plot.settle(); strip.update(st.second && S2 ? S2 : S, false); finish();
+        if (st.second && S2) { plot.setView(1, false); plot.hideHypothesis(); buildExpl(); }
+      } else {
+        strip.reset(); plot.reveal(() => { strip.update(S, true); setTimeout(finish, 1800); });
+      }
+      if (st.check && st.check !== 'none') renderCheck(st.check);
+    };
+    ctx.wantStrip = true;
+    return {
+      vis: ctx.plotPanel, caption, after,
+      read: [verdict, expl, h('div', { class: 'rblock chk' }, chk.el, h('p', { class: 'soft' }, L.checkInvite), checkOut)],
+      pill: {
+        label: two && !st.second ? ui.pills.second : ui.pills.discuss,
+        onclick: () => { if (two && !st.second) { st.second = true; ctx.save(); showSecond(true); return; } ctx.next(); },
+      },
     };
   };
 
