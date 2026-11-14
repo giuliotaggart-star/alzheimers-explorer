@@ -2,7 +2,7 @@
    are always fetched, so a classroom sees an update straight away. The cached copy is used only when the
    network is gone. Only this site's own files are ever cached; forms and every other outside address are
    left alone, and nothing about the visitor is held here. Bump CACHE when files are renamed or removed.
-   The data film is never cached (it is large and streamed in ranges); only its poster is, and only if it exists. */
+   The decorative film is never cached (it is large and streamed in ranges); only its poster is, and only if it exists. */
 const CACHE = 'unravel-v5';
 const FILES = [
   './',

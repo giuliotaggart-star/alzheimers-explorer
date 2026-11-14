@@ -71,54 +71,22 @@
   "teachers": "For teachers"
  },
  "hero": {
-  "question": "PLACEHOLDER: what is really going on inside a brain with dementia?",
   "tagline": "A taste of university science. Start with dementia.",
   "cta": "Start"
  },
  "video": {
   "src": "assets/video/data-journey.mp4",
   "poster": "assets/video/data-journey.jpg",
-  "heading": "Where does the data come from?",
-  "captions": [
-   {
-    "from": 0.8,
-    "to": 5.6,
-    "text": "{{donorTotal}} people donated their brains"
-   },
-   {
-    "from": 6.6,
-    "to": 11.6,
-    "text": "Scientists studied one small region"
-   },
-   {
-    "from": 12.6,
-    "to": 17.6,
-    "text": "They looked at one cell at a time"
-   },
-   {
-    "from": 18.6,
-    "to": 23.6,
-    "text": "And counted the messages inside it"
-   },
-   {
-    "from": 25.0,
-    "to": 30.0,
-    "text": "{{cellsTotal}} cells, sorted by type"
-   }
-  ],
-  "transcript": "PLACEHOLDER: Giulio writes four plain sentences describing the film.",
-  "captionsHeading": "What the film says",
-  "labels": {
-   "play": "Play",
-   "pause": "Pause",
-   "soundOn": "Sound on",
-   "soundOff": "Sound off",
-   "again": "Watch again"
-  },
-  "cta": "Next"
+  "heading": "Where the data comes from",
+  "nextLabel": "Next",
+  "finalLabel": "Enter the lab",
+  "footnote": "{{cellsTotal}} cells from {{donorTotal}} donors.",
+  "stepLabel": "Step {{n}} of {{total}}",
+  "pauseLabel": "Pause the background video",
+  "playLabel": "Play the background video"
  },
  "poll": {
-  "framing": "Six statements about dementia. Go with your gut. No feedback until you finish.",
+  "framing": "Six statements. Go with your gut.",
   "options": {
    "true": "True",
    "false": "False",
@@ -129,88 +97,54 @@
     "id": "q1",
     "statement": "Dementia is a disease of the brain",
     "correct": "true",
-    "benchmark": {
-     "true": 73.3,
-     "false": 10.2,
-     "dk": 16.5
-    }
+    "why": "Dementia is caused by diseases that damage brain cells."
    },
    {
     "id": "q2",
     "statement": "Dementia is a mental illness",
     "correct": "false",
-    "benchmark": {
-     "true": 51.2,
-     "false": 30.7,
-     "dk": 18.1
-    }
+    "why": "It comes from physical damage to the brain, not from a mental health condition."
    },
    {
     "id": "q3",
     "statement": "Dementia is a normal process of ageing",
     "correct": "false",
-    "benchmark": {
-     "true": 20.3,
-     "false": 54.1,
-     "dk": 25.6
-    }
+    "why": "Most older people never get it. Age raises the risk but does not cause it."
    },
    {
     "id": "q4",
     "statement": "Dementia is another term for Alzheimer’s Disease",
     "correct": "false",
-    "benchmark": {
-     "true": 25.1,
-     "false": 36.7,
-     "dk": 38.2
-    }
+    "why": "Dementia is the set of symptoms. Alzheimer’s disease is the most common cause."
    },
    {
     "id": "q5",
     "statement": "There are many different kinds of dementia",
     "correct": "true",
-    "benchmark": {
-     "true": 40.5,
-     "false": 22.8,
-     "dk": 37.6
-    }
+    "why": "Alzheimer’s is one. Vascular, Lewy body and frontotemporal dementia are others."
    },
    {
     "id": "q6",
     "statement": "People who eat healthily and exercise are less likely to get dementia",
     "correct": "true",
-    "benchmark": {
-     "true": 47.0,
-     "false": 19.1,
-     "dk": 33.9
-    }
+    "why": "A healthy lifestyle lowers the risk. It does not remove it."
    }
   ],
-  "benchmarkUnit": "% of teenagers",
-  "benchmarkLabel": "Teenagers in the study",
-  "benchmarkSource": "Benchmark: Hassan, Hicks, Tabet and Farina (2026), Aging & Mental Health — 1,371 young people aged 11 to 18 in England. PLACEHOLDER: the per-statement percentages still need checking against the paper’s results table.",
-  "benchmarkSourceUrl": "https://researchportal.plymouth.ac.uk/en/publications/dementia-knowledge-levels-among-adolescents-in-england/",
   "classCodeLabel": "Class code (optional)",
   "classCodeHint": "Your teacher may give you a code, like BIOL-12. Working alone? Leave it blank.",
-  "submitLabel": "Submit poll",
-  "scoreLabel": "Your score",
-  "scoreOf": "out of {{total}}",
-  "privacyLocal": "Your answers stay on this device.",
+  "submitLabel": "See how I did",
   "privacyShared": "Your six answers and class code go to the workshop organiser. No name. No email.",
-  "resultCompare": "The average teenager in the study got {{benchmarkMean}} right.",
   "yourAnswer": "Your answer",
   "correctAnswer": "Correct answer",
   "rightLabel": "Right",
   "wrongLabel": "Not quite",
-  "exportLabel": "Download my answers (CSV)",
-  "clearLabel": "Clear my saved answers",
   "retakeLabel": "Take the poll again",
-  "pivotItemId": "q4",
-  "resultGap": "PLACEHOLDER: {{count}} of these six statements fooled most teenagers.",
   "backLabel": "Back",
   "ofLabel": "Statement {{n}} of {{total}}",
   "resultCta": "Keep going",
-  "nextLabel": "Next"
+  "heading": "What do you already know about dementia?",
+  "classCodeLink": "Have a class code?",
+  "scoreText": "{{score}} of {{total}}"
  },
  "lab": {
   "heading": "Pick a case to run",
@@ -3130,13 +3064,6 @@
    "glowY": 100
   },
   {
-   "id": "video",
-   "name": "The data",
-   "tint": "cream",
-   "glowX": 80,
-   "glowY": 0
-  },
-  {
    "id": "poll",
    "name": "What you think",
    "tint": "peri",
@@ -3145,10 +3072,17 @@
   },
   {
    "id": "pivot",
-   "name": "The pivot",
+   "name": "What dementia is",
    "tint": "rose",
    "glowX": 85,
    "glowY": 100
+  },
+  {
+   "id": "video",
+   "name": "The data",
+   "tint": "cream",
+   "glowX": 80,
+   "glowY": 0
   },
   {
    "id": "lab",
@@ -3173,34 +3107,7 @@
   }
  ],
  "pivot": {
-  "heading": "Two words, not one",
-  "verdictLabel": "The answer is",
-  "body": [
-   "PLACEHOLDER: sentence one, written by Giulio.",
-   "PLACEHOLDER: sentence two, written by Giulio."
-  ],
-  "rings": {
-   "outer": "Dementia (the syndrome)",
-   "inner": "Alzheimer’s disease",
-   "core": "brain cells"
-  },
-  "handoff": "To see dementia at the level of cells, you are going to look at real human brain tissue from the Seattle Alzheimer’s Disease Brain Cell Atlas.",
-  "cta": "Enter the lab",
-  "decodersHeading": "Three ideas worth keeping",
-  "decoders": [
-   {
-    "title": "Dementia is the symptoms. Alzheimer’s is one cause.",
-    "body": "Dementia means memory loss and confusion that get in the way of daily life. Alzheimer’s disease is the most common cause of it."
-   },
-   {
-    "title": "Some brain cells are hit harder than others",
-    "body": "The brain has many cell types. A disease can change some a lot and others barely at all. PLACEHOLDER: one sentence on what is known for Alzheimer’s disease, from a subject expert."
-   },
-   {
-    "title": "Reading genes, one cell at a time",
-    "body": "Every cell has the same DNA, but each cell type switches on different genes. Counting the mRNA in one nucleus shows which genes are on, and what type of cell it is."
-   }
-  ]
+  "nextLabel": "Next"
  },
  "explore": {
   "heading": "Ask your own question",
@@ -3232,5 +3139,107 @@
    }
   ],
   "tilesLabel": "Three more pages"
- }
+ },
+ "insights": [
+  {
+   "id": "symptoms",
+   "headline": "Dementia is the symptoms. Alzheimer’s is one cause.",
+   "body": "Dementia means memory loss and confusion that get in the way of daily life. Alzheimer’s disease is the most common cause, but not the only one.",
+   "alt": "A large shape labelled Dementia splits into several causes. The Alzheimer’s piece is the largest and glows.",
+   "graphic": {
+    "dementia": "Dementia",
+    "alzheimers": "Alzheimer’s disease"
+   },
+   "knot": {
+    "label": "Unravel this",
+    "title": "What are the other causes?",
+    "body": "Vascular dementia, Lewy body dementia and frontotemporal dementia are other causes."
+   }
+  },
+  {
+   "id": "proteins",
+   "headline": "In Alzheimer’s, two proteins build up.",
+   "body": "Amyloid forms plaques between neurons. Tau forms tangles inside them.",
+   "alt": "Two neurons. Plaques appear in the gap between them, then tangles grow inside one.",
+   "knot": {
+    "label": "Unravel this",
+    "title": "Plaque or tangle?",
+    "steps": [
+     {
+      "scene": "plaque",
+      "caption": "Plaque: amyloid builds up in the gap between neurons."
+     },
+     {
+      "scene": "tangle",
+      "caption": "Tangle: tau builds up inside a neuron."
+     }
+    ]
+   }
+  },
+  {
+   "id": "cells",
+   "headline": "The brain is not one kind of cell.",
+   "body": "Neurons send signals. Other cells protect, feed and insulate them. A disease can hit some types hard and barely touch others.",
+   "alt": "Six clusters of dots, one colour for each cell type. The same colours are used in every later chart.",
+   "knot": {
+    "label": "Unravel this",
+    "title": "Meet the cell types",
+    "lines": [
+     {
+      "cellType": "sst",
+      "text": "A neuron. Sends signals."
+     },
+     {
+      "cellType": "microglia-pvm",
+      "text": "Protects the brain."
+     },
+     {
+      "cellType": "oligodendrocyte",
+      "text": "Insulates neurons."
+     },
+     {
+      "cellType": "astrocyte",
+      "text": "Feeds and supports neurons."
+     },
+     {
+      "cellType": "l2-3-it",
+      "text": "A neuron. Sends signals."
+     },
+     {
+      "cellType": "l5-it",
+      "text": "A neuron. Sends signals."
+     }
+    ]
+   }
+  },
+  {
+   "id": "one-at-a-time",
+   "headline": "So you have to look one cell at a time.",
+   "body": "Grind up tissue and you get an average that hides which cells changed. Reading each cell separately shows it.",
+   "alt": "The six clusters blur into one grey smudge, then separate again.",
+   "knot": null
+  }
+ ],
+ "dataSteps": [
+  {
+   "caption": "{{donorTotal}} people donated their brains to research after they died.",
+   "alt": "A brain outline."
+  },
+  {
+   "caption": "Scientists took a small piece from one region involved in language and memory.",
+   "alt": "A small block lifts out of the side of the brain."
+  },
+  {
+   "caption": "They separated the tissue into single cell nuclei.",
+   "alt": "The block breaks into individual dots."
+  },
+  {
+   "caption": "For each nucleus, they counted the mRNA messages: which genes were switched on.",
+   "alt": "One dot opens to show short strands being counted."
+  },
+  {
+   "caption": "Add up one person’s cells and you get one dot on a chart.",
+   "alt": "The dots gather into a single dot that drops on to a chart."
+  }
+ ]
 }

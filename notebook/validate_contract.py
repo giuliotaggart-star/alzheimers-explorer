@@ -15,7 +15,7 @@ TOKENS = {
     "metricLabel", "cellLabel", "groupingLabel", "unit", "firstGroup", "lastGroup", "medianFirst", "medianLast",
     "nDonors", "trend", "prediction", "donorId", "value", "age", "sex", "n",
     "nFirst", "nLast", "medianFirstShort", "medianLastShort", "metricLower", "groupingShort", "foldTimes", "foldPct", "diffMedians", "minDonors",
-    "answered", "total", "score", "benchmarkMean", "count", "target", "src",
+    "answered", "total", "score", "count", "target", "src",
 }
 SECTION_IDS = {"question", "video", "poll", "pivot", "lab", "explore", "further"}
 TINTS = {"coral", "cream", "peri", "rose"}
@@ -177,10 +177,28 @@ def check(doc):
         if "dementia" in plain.lower() and "dementia" not in lab.lower():
             errors.append(f"caseStudies[{i}]: plainTitle says 'dementia' but title does not")
 
-    ids = [i.get("id") for i in (doc.get("poll") or {}).get("items") or []]
-    pivot_id = (doc.get("poll") or {}).get("pivotItemId")
-    if pivot_id is not None and pivot_id not in ids:
-        errors.append(f"poll.pivotItemId {pivot_id!r} is not one of the poll statement ids {ids}")
+    # section 003: four insight screens; each shows a headline and a body, a graphic, one Next pill, and (on three) a knot
+    for i, it in enumerate(doc.get("insights") or []):
+        at = f"insights[{i}]"
+        for key in ("headline", "body", "alt"):
+            if not is_text(it.get(key)):
+                errors.append(f"{at}.{key}: needs text")
+        for key in ("headline", "body"):
+            if "%" in str(it.get(key) or ""):
+                errors.append(f"{at}.{key}: no percentages in the insight screens")
+        knot = it.get("knot")
+        if knot is not None:
+            for key in ("label", "title"):
+                if not is_text(knot.get(key)):
+                    errors.append(f"{at}.knot.{key}: needs text (or set knot to null)")
+            if not (is_text(knot.get("body")) or knot.get("steps") or knot.get("lines")):
+                errors.append(f"{at}.knot: needs a body, steps or lines")
+            known = {c.get("id") for c in doc.get("cellTypes") or []}
+            for ln in knot.get("lines") or []:
+                if ln.get("cellType") not in known:
+                    errors.append(f"{at}.knot.lines: cellType {ln.get('cellType')!r} is not a cell type in the data")
+    if len(doc.get("insights") or []) != 4:
+        errors.append("insights: section 003 is built from exactly four insights")
     for i, door in enumerate((doc.get("further") or {}).get("doors") or []):
         if door.get("page") not in PAGES or not doc.get(door.get("page")):
             errors.append(f"further.doors[{i}].page {door.get('page')!r} is not a page that exists ({sorted(PAGES)})")
@@ -190,11 +208,13 @@ def check(doc):
         at = f"poll.items[{i}]"
         if item.get("correct") not in ("true", "false", "dk"):
             errors.append(f"{at}: correct must be true, false or dk")
-        b = item.get("benchmark") or {}
-        if not all(is_num(b.get(k)) for k in ("true", "false", "dk")):
-            errors.append(f"{at}: benchmark needs true, false and dk percentages")
-        elif abs(sum(b[k] for k in ("true", "false", "dk")) - 100) > 1.5:
-            warnings.append(f"{at}: benchmark percentages add up to {sum(b.values()):.1f}, not 100")
+        if not is_text(item.get("why")):
+            errors.append(f"{at}: needs a why line, the one plain sentence shown under the statement on the results screen")
+        elif "%" in item["why"]:
+            errors.append(f"{at}.why: no percentages anywhere in the poll")
+    for key in ("benchmark", "benchmarkUnit", "benchmarkLabel", "benchmarkSource", "benchmarkSourceUrl", "resultCompare", "resultGap"):
+        if key in poll or any(key in (i or {}) for i in poll.get("items") or []):
+            errors.append(f"poll.{key}: the poll shows no comparison or statistic; remove it")
 
     prize = doc.get("prize") or {}
     if prize:
@@ -248,37 +268,32 @@ def check(doc):
 
 
 def check_video(doc, errors, warnings):
+    """Section 004: a five-step drawn explainer (dataSteps) and a decorative looping video beside it."""
     v = doc.get("video")
     if not v:
         return
-    for key in ("src", "heading", "transcript"):
+    for key in ("src", "heading", "nextLabel", "finalLabel", "footnote", "pauseLabel", "playLabel"):
         if not is_text(v.get(key)):
             errors.append(f"video.{key} is missing")
     if is_text(v.get("src")) and not v["src"].startswith("assets/video/"):
         errors.append("video.src must be a file in assets/video/ (no outside addresses)")
-    for key in ("play", "pause", "soundOn", "soundOff", "again"):
-        if not is_text((v.get("labels") or {}).get(key)):
-            errors.append(f"video.labels.{key} is missing")
-    caps = v.get("captions") or []
-    if not caps:
-        errors.append("video.captions is empty")
-    last_to = None
-    for i, cap in enumerate(caps):
-        at = f"video.captions[{i}]"
-        f, t = cap.get("from"), cap.get("to")
-        if not (is_num(f) and is_num(t)):
-            errors.append(f"{at}: from and to must be numbers of seconds")
-            continue
-        if not f < t:
-            errors.append(f"{at}: from ({f}) must be less than to ({t})")
-        if last_to is not None and f < last_to:
-            errors.append(f"{at}: overlaps the caption before it (starts at {f}, the one before ends at {last_to})")
-        last_to = t
-        if not is_text(cap.get("text")):
-            errors.append(f"{at}: needs text")
-        for name in TOKEN.findall(cap.get("text") or ""):
+    for key in ("captions", "transcript", "labels", "cta"):
+        if key in v:
+            errors.append(f"video.{key}: the film has no captions, transcript or watch-again button any more; remove it")
+    steps = doc.get("dataSteps") or []
+    if len(steps) != 5:
+        errors.append(f"dataSteps: the explainer has exactly five steps, found {len(steps)}")
+    for i, st in enumerate(steps):
+        at = f"dataSteps[{i}]"
+        for key in ("caption", "alt"):
+            if not is_text(st.get(key)):
+                errors.append(f"{at}.{key}: needs text")
+        if "%" in str(st.get("caption") or ""):
+            errors.append(f"{at}.caption: no percentages")
+    for where, text in [(f"dataSteps[{i}].caption", st.get("caption") or "") for i, st in enumerate(steps)] + [("video.footnote", v.get("footnote") or "")]:
+        for name in TOKEN.findall(text):
             if name not in ("donorTotal", "cellsTotal"):
-                errors.append(f"{at}: token {{{{{name}}}}} is not one a caption can use (donorTotal, cellsTotal)")
+                errors.append(f"{where}: token {{{{{name}}}}} is not one the data section can use (donorTotal, cellsTotal)")
 
 
 def check_explain(doc, errors, warnings):
@@ -317,7 +332,7 @@ def check_glossary(doc, errors, warnings):
 
 SKIP_ROOTS = ("donors", "series", "config", "meta", "sections", "glossary", "groupings", "confounders", "cellTypes", "metrics", "nav", "ui", "footer")
 SKIP_KEYS = {"id", "src", "poster", "colour", "url", "key", "metric", "cellType", "grouping", "page", "type", "correct", "benchmarkSourceUrl", "pivotItemId", "value"}
-READING_ORDER = ("hero", "video", "poll", "pivot", "lab", "caseStudies", "explore", "further", "prize", "ucas", "teachers", "footer")
+READING_ORDER = ("hero", "poll", "insights", "dataSteps", "video", "pivot", "lab", "caseStudies", "explore", "further", "prize", "ucas", "teachers", "footer")
 SENTENCE = re.compile(r"(?<=[.?!])\s+(?=[A-Z“\"(])")
 HEADING_KEY = re.compile(r"(heading|Heading|title|Title|cta|Cta|Label|label|Labels|hint)$")
 
@@ -368,9 +383,9 @@ def writing(doc):
     cases = doc.get("caseStudies") or []
     budgets = {
         "title screen": words((doc.get("hero") or {}).get("tagline") or ""),
-        "the data film (transcript)": words((doc.get("video") or {}).get("transcript") or ""),
+        "the data (one step)": max((words(st.get("caption") or "") for st in doc.get("dataSteps") or []), default=0) + words(((doc.get("video") or {}).get("footnote")) or ""),
         "poll": words(poll.get("framing") or "") + longest(i.get("statement") for i in poll.get("items") or []),
-        "pivot": sum(words(x) for x in (pv.get("body") or []) + [pv.get("handoff") or ""]) + sum(words((d or {}).get("body") or "") + words((d or {}).get("title") or "") for d in pv.get("decoders") or []),
+        "what dementia is (one screen)": max((words(i.get("headline") or "") + words(i.get("body") or "") for i in doc.get("insights") or []), default=0),
         "lab (step 1)": words(lab.get("intro") or "") + longest(c.get("brief") for c in cases) + longest((c.get("predict") or {}).get("question") for c in cases),
         "explore": words(ex.get("intro") or "") + sum(words(p.get("blurb") or "") for p in lab.get("launchpads") or []),
         "take it further": words(((fur.get("prize") or {}).get("body")) or "") + words(((fur.get("prize") or {}).get("heading")) or "") + sum(words(d.get("line") or "") for d in fur.get("doors") or []),

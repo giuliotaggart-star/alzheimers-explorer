@@ -114,11 +114,50 @@ button.chip:hover, a.chip:hover { color: var(--bg); background: var(--cream); }
 .tile { gap: 8px; justify-content: flex-start; font: inherit; }
 .tile .t { font-size: 19px; font-weight: 600; line-height: 1.3; color: var(--cream); hyphens: auto; overflow-wrap: normal; }
 .tile .s { font-size: 15px; color: var(--muted); line-height: 1.45; }
-/* supporting explanations sit on the page as plain text columns, not in cards */
-.decoders { display: grid; gap: 28px; grid-template-columns: minmax(0, 1fr); }
-@media (min-width: 720px) { .decoders { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-.decoders .t { font-size: 19px; font-weight: 600; line-height: 1.3; color: var(--cream); margin-bottom: 6px; }
-.decoders .s { font-size: 16px; color: var(--muted); line-height: 1.5; }
+
+/* ---------- 003 · what dementia is: four full-height screens with a thread down the left ---------- */
+.sec.insights, body[data-tab="home"] .sec.insights { display: block; padding: 0; overflow: visible; }
+.ithread { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; overflow: visible; }
+.ithread path { fill: none; stroke: var(--title); stroke-width: 3; stroke-linecap: round; }
+.screen { position: relative; z-index: 2; min-height: 100svh; display: grid; align-content: center; gap: 14px; padding: 76px var(--gutter) 28px 54px; scroll-snap-align: start; }
+.screen .itext { display: flex; flex-direction: column; gap: 12px; }
+.screen .sech { max-width: none; font-size: clamp(1.7rem, 7.2vw, 3.4rem); line-height: 1.02; }
+.screen .ibody { font-size: clamp(15px, 4vw, 20px); line-height: 1.45; color: var(--muted); max-width: 46ch; }
+.gfxwrap { position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.gfxbox { display: grid; place-items: center; }
+.gfx { display: block; width: 100%; height: auto; max-height: 27svh; }
+.knotrow { display: flex; align-items: center; min-height: 44px; }
+.knotbtn { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 4px 0 22px; font-family: var(--mono); font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cream); }
+.knotbtn::after { content: "+"; font-size: 16px; }
+.knotbtn[aria-expanded="true"]::after { content: "–"; }
+.knotbtn:hover { text-decoration: underline; text-underline-offset: 0.3em; }
+/* opened: on a phone the panel takes the graphic's place; on a wide screen it sits over it */
+.kpanel { gap: 10px; padding: 20px; }
+.knot-open .gfxbox { display: none; }
+.kpanel[hidden] { display: none; }
+.kbody, .kcap { font-size: 16px; line-height: 1.45; color: var(--cream); }
+.klines { display: flex; flex-direction: column; gap: 8px; font-size: 15px; line-height: 1.35; }
+.klines li { display: grid; grid-template-columns: 12px minmax(0, 1fr); column-gap: 10px; row-gap: 0; align-items: baseline; color: var(--muted); }
+.klines li .kt { grid-column: 2; }
+.klines strong { color: var(--cream); font-weight: 600; }
+.klines .kdot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+.kscenes { display: grid; }
+.kscene { grid-area: 1 / 1; }
+.kscene .gfx { max-height: 150px; margin: 0 auto; }
+.kcaps { display: flex; flex-direction: column; gap: 4px; }
+.kcap { color: var(--muted); }
+.kcap.on { color: var(--cream); }
+.inext { display: flex; }
+@media (min-width: 900px) {
+  .screen { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); grid-template-areas: "g t" "g p"; align-content: center; align-items: center; column-gap: clamp(32px, 6vw, 96px); padding: 96px 48px 48px 124px; }
+  .screen .itext { grid-area: t; align-self: end; }
+  .screen .gfxwrap { grid-area: g; }
+  .screen .inext { grid-area: p; align-self: start; padding-top: 12px; }
+  .screen .sech { font-size: clamp(2.2rem, 3.6vw, 3.6rem); }
+  .gfx { max-height: 52svh; }
+  .kpanel { position: absolute; z-index: 4; left: 0; right: 0; top: 50px; padding: 24px; max-height: calc(100% - 50px); overflow: auto; }
+  .knot-open .gfxbox { display: grid; visibility: hidden; }
+}
 
 /* ---------- dotted ring (decoration) ---------- */
 
@@ -193,27 +232,47 @@ body.rail-on #progress { opacity: 1; }
 @media (min-width: 768px) { .titlescreen .tagline { font-size: 1.25rem; max-width: 60ch; } }
 .titlescreen .act { display: flex; flex-direction: column; align-items: center; }
 
-/* ---------- the data film ---------- */
-.film { position: relative; width: 100%; max-width: min(1100px, calc((100svh - 330px) * 16 / 9)); min-width: min(100%, 320px); }
-.film .halo { position: absolute; inset: -12% -8%; z-index: -1; pointer-events: none; background: radial-gradient(50% 50% at 50% 50%, rgb(251 233 207 / 0.16), transparent 70%); }
-.frame { position: relative; aspect-ratio: 16 / 9; border-radius: 28px; overflow: hidden;
-  -webkit-mask-image: radial-gradient(62% 62% at 50% 50%, #000 62%, transparent 100%); mask-image: radial-gradient(62% 62% at 50% 50%, #000 62%, transparent 100%);
-  background: radial-gradient(80% 90% at 50% 100%, var(--peri), transparent 70%), radial-gradient(60% 70% at 30% 20%, var(--coral), transparent 70%), var(--card); }
-.frame video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: transparent; }
-.film.failed video { display: none; }
-.caption { position: absolute; left: 6%; right: 6%; top: 64%; text-align: center; font-family: var(--display); font-size: clamp(1.5rem, 4.5vw, 3.25rem); line-height: 1.05; color: var(--cream); text-shadow: 0 2px 24px rgb(14 14 16 / 0.9), 0 0 2px rgb(14 14 16 / 0.8); opacity: 0; transform: translateY(12px); transition: opacity 400ms ease, transform 400ms ease; pointer-events: none; text-wrap: balance; }
-.caption.on { opacity: 1; transform: none; transition-duration: 500ms; }
-.filmbar { position: relative; height: 3px; margin-top: 14px; border-radius: 3px; overflow: hidden; }
-.filmbar span { display: block; height: 100%; width: calc(var(--t, 0) * 100%); background: var(--coral); border-radius: 3px; }
-.filmctl { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+/* ---------- 004 · the data: a drawn five-step explainer, and a decorative film beside it ---------- */
+.dgrid { display: grid; gap: 28px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (min-width: 900px) { .dgrid { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 40px; } }
+.dexplain { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.datasec .sech { max-width: none; font-size: clamp(2rem, 4vw, 3.4rem); }
+.dscene { display: block; width: 100%; height: auto; max-height: 40svh; overflow: visible; }
+.dgrid.nofilm { grid-template-columns: minmax(0, 1fr); }
+.dgrid.nofilm .dscene { max-width: 640px; }
+.dcap { font-size: clamp(17px, 2vw, 21px); line-height: 1.4; color: var(--cream); max-width: 44ch; min-height: 2.9em; }
+.dfoot { font-size: 15px; }
+.dbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.ddots { display: flex; gap: 10px; }
+.ddots li { width: 10px; height: 10px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--muted); transition: background 300ms ease, box-shadow 300ms ease; }
+.ddots li.on { background: var(--cream); box-shadow: none; }
+.ddots li.cur { background: var(--coral); box-shadow: none; }
+.vpanel { position: relative; border-radius: 20px; overflow: hidden; border: 1px solid rgb(251 233 207 / 0.08); background: var(--card); }
+.vpanel[hidden] { display: none; }
+.vframe { position: relative; aspect-ratio: 16 / 9; }
+.vframe video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.vpause { position: absolute; right: 10px; bottom: 10px; width: 36px; height: 36px; background: rgb(23 23 27 / 0.7); }
+@media (min-width: 900px) { .vframe { aspect-ratio: 4 / 5; } }
 .round { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--card); color: var(--cream); flex: none; }
 .round:hover { background: var(--cream); color: var(--bg); }
 .round svg { width: 18px; height: 18px; }
-.filmend { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; transition: opacity 600ms var(--ease-out), visibility 0s; }
-.film:not(.ended):not(.failed):not(.still) ~ .filmend { opacity: 0; visibility: hidden; transition: opacity 600ms var(--ease-out), visibility 0s 600ms; }
-.transcript { color: var(--cream); max-width: 60ch; }
 
 /* ---------- poll ---------- */
+.pollend { align-items: stretch; gap: 18px; }
+.pill.block { width: 100%; min-height: 64px; font-size: 20px; }
+@media (min-width: 720px) { .pill.block { width: auto; align-self: flex-start; } }
+.link.quiet { color: var(--muted); font-size: 15px; font-weight: 400; align-self: flex-start; }
+.stat.score { margin-bottom: 20px; }
+.stat.score .num { font-size: clamp(4.5rem, 15vw, 9rem); line-height: 0.95; }
+.whyrows { display: flex; flex-direction: column; gap: 22px; }
+.whyrows li { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 14px; align-items: start; }
+.whyrows .mark { display: grid; place-items: center; width: 36px; height: 36px; font-size: 22px; font-weight: 700; line-height: 1; }
+.whyrows .mark.yes { color: var(--coral); }
+.whyrows .mark.no { color: var(--rose); }
+.whyrows .mark.na { color: var(--muted); }
+.whybody { display: flex; flex-direction: column; gap: 6px; }
+.whybody .wstmt { font-size: 18px; font-weight: 600; color: var(--cream); }
+
 .pollpanel { max-width: 760px; }
 .stmt { font-size: clamp(22px, 3vw, 30px); line-height: 1.35; font-weight: 500; color: var(--cream); max-width: 30ch; }
 .opts { display: flex; flex-wrap: wrap; gap: 12px; }
@@ -230,29 +289,8 @@ body.rail-on #progress { opacity: 1; }
 .field input, textarea { width: 100%; min-height: 56px; padding: 14px 20px; border-radius: 20px; border: 0; background: var(--bg); color: var(--cream); font-size: 18px; }
 .field input { font-family: var(--mono); letter-spacing: 0.12em; text-transform: uppercase; max-width: 22rem; border-radius: 999px; }
 textarea { line-height: 1.55; resize: vertical; }
-.rows { display: flex; flex-direction: column; gap: 18px; }
-.rows li { display: flex; flex-direction: column; gap: 8px; }
-.rowtop { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
-.rowtop p { font-size: 16px; }
-.bar { display: flex; gap: 3px; height: 8px; }
-.seg { position: relative; height: 100%; border-radius: 8px; background: var(--muted); opacity: 0.35; }
-.seg.correct { background: var(--coral); opacity: 1; }
-.seg .you { position: absolute; left: 50%; top: -6px; width: 3px; height: 20px; margin-left: -1.5px; border-radius: 3px; background: var(--cream); }
-.verdict { flex: none; }
 .statgrid { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 760px) { .statgrid { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); align-items: start; } }
-
-/* ---------- 003 · the pivot ---------- */
-.pivotgrid { display: grid; gap: 32px; align-items: center; }
-@media (min-width: 820px) { .pivotgrid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
-.beats { display: flex; flex-direction: column; gap: 20px; }
-.pq { font-size: clamp(22px, 3vw, 28px); line-height: 1.35; font-weight: 500; }
-.rings svg { width: 100%; max-width: 440px; height: auto; display: block; margin: 0 auto; overflow: visible; }
-.rings circle.r { fill: none; stroke: var(--line); stroke-width: 1; stroke-dasharray: 2 8; }
-.rings circle.r3 { stroke: var(--cream); stroke-dasharray: none; stroke-opacity: 0.5; }
-.rings text { font-family: var(--mono); font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; fill: var(--muted); text-anchor: middle; }
-.rings g { transition: opacity 900ms var(--ease-out); }
-.rings[data-beat="0"] .g2, .rings[data-beat="0"] .g3, .rings[data-beat="1"] .g2, .rings[data-beat="1"] .g3, .rings[data-beat="2"] .g3 { opacity: 0; }
 
 /* ---------- 004 · the lab, and charts ---------- */
 .labpanel { gap: 28px; }
@@ -358,6 +396,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   html { scroll-behavior: auto; }
   .title .l, .hero-glow { animation: none; }
   #rail, #progress { transition: none; }
+  .kpanel, .gfx *, .dscene *, .ddots li { transition: none !important; }
   .rv [data-rv] { transform: none; transition: opacity 200ms linear; transition-delay: 0s; }
   .chart.in .dot { animation: dotin 200ms linear both; animation-delay: 0s; }
   .caption, .caption.on { transform: none; }

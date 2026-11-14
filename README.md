@@ -6,14 +6,14 @@ A free site for UK A-level Biology students. It starts from a question about dem
 
 ## The journey
 
-The home page is one continuous, dark page: a title screen, a 30-second data film, then the v4 journey. Each full-height section has one heading, one visual and one coral button. Their order, names, glow colours and numbers come from `sections` in the data file; remove one and the rest renumber themselves, and its rail dot and deep link go too.
+The home page is one continuous, dark page: a title screen, the poll, four screens on what dementia is, the data, then the lab. Each full-height section has one heading, one visual and one coral button. Their order, names, glow colours and numbers come from `sections` in the data file; remove one and the rest renumber themselves, and its rail dot and deep link go too.
 
 | # | Address | Job |
 |---|---|---|
 | 001 | `#question` | The title screen: UNRAVEL, one sentence (`hero.tagline`), one button, one glow |
-| 002 | `#video` | Where the data comes from: the film, with captions laid over it from `video.captions` |
-| 003 | `#poll` | `hero.question` as the heading, then the six statements one at a time, then the score |
-| 004 | `#pivot` | The poll's hinge statement, dementia vs Alzheimer's disease, three nested rings |
+| 002 | `#poll` | `poll.heading`, then the six statements one at a time (an answer moves on after 400ms), a "See how I did" pill, then the score with a plain reason for each (`poll.items[].why`) |
+| 003 | `#pivot` | What dementia is: four full-height screens from `insights[]` (headline, two-line body, one hand-drawn graphic, one Next pill), a thread down the left that draws on with each Next, and a knot to unravel on three of them. The id stays `#pivot` so old links work |
+| 004 | `#video` | Where the data comes from: a five-step drawn explainer (`dataSteps[]`) on the left two-thirds, a decorative looping film on the right third (below on a phone) |
 | 005 | `#lab` | The guided flow: pick a simulation (four tiles and More), then predict, observe, stress-test, takeaway |
 | 006 | `#explore` | Working solo: launchpads, the "Show me how … changes across … in …" sentence, cell-type orbs, a snapshot card |
 | 007 | `#further` | The prize, then the three side pages as tiles |
@@ -40,9 +40,11 @@ python3 notebook/validate_contract.py data/seaad-mtg.json
 
 The checker also runs the v5 writing rules: sentences of 20 words or fewer, at most 45 words of body text on screen per section, gene names out of headings and buttons, science words explained at first use (from `glossary`), no exclamation marks or emoji. It prints failures as `writing:` lines for a person to fix; they never fail the run, because the fix is a rewording.
 
-### The data film
+### The data section
 
-Save the film as `assets/video/data-journey.mp4`, then run `tools/prepare-video.sh`. It makes the poster from the last frame and re-encodes the file if it is over 6 MB. The film has no words in it. The captions are HTML, timed by `video.captions[].from` and `.to` (seconds). If the film's scene changes do not land on the six-second marks, change those numbers. While the file is missing, the section shows its heading, the transcript and the button, and `#check` reports it. The film is never precached by the service worker; only its poster is.
+Section 004 is a five-step drawn explainer (`dataSteps[]`: a caption and a description of the drawing for each step) beside a decorative film. One drawing morphs from step to step, and the dots made in step 3 are the same dots in steps 4 and 5. Numbers in captions come from `meta` (`{{donorTotal}}`, `{{cellsTotal}}`). The Next pill becomes `video.finalLabel` on step 5 and scrolls to the lab.
+
+The film is `assets/video/data-journey.mp4`: muted, looping, no captions, no controls but a small pause button, and hidden from screen readers (it is decoration). Run `tools/prepare-video.sh` to make the poster and shrink the file if it is over 6 MB. While the file is missing the panel is not shown, the explainer takes the full width, and `#check` reports it. The film is never precached by the service worker; only its poster is.
 
 ### Browser checks
 
@@ -63,18 +65,19 @@ Runs the 18 v5 acceptance checks except Lighthouse at 390, 820 and 1440 px (need
 | `series[]` | The numbers: `{metric, cellType, values}` where `values` lines up one to one with `donors` |
 | `caseStudies[]` | The five simulations: which series, which grouping, the prediction question, the takeaway passage, `explain` (three lines) and `curious` (p-value, method notes) |
 | `glossary[]` | `{term, plain}` for every science word a Year 12 student would not know |
-| `video` | The film: `src`, `poster`, `heading`, `captions`, `transcript`, button `labels` |
+| `dataSteps[]` | The five explainer steps: `caption`, `alt` (what the drawing shows) |
+| `video` | The decorative film: `src`, `poster`, `heading`, `nextLabel`, `finalLabel`, `footnote`, pause and play labels |
 
 ## What is left to fill in
 
-- [ ] `poll.items[].benchmark`: check each percentage against the results table in Hassan et al. (2026); then tidy `poll.benchmarkSource`
-- [ ] v5: download the film to `assets/video/data-journey.mp4`, run `tools/prepare-video.sh`, check caption timings
+- [ ] `poll.items[].why`: verify the six drafted reasons before shipping
+- [ ] download the film to `assets/video/data-journey.mp4` and run `tools/prepare-video.sh`
 - [ ] v5: `hero.tagline` (or approve the default)
 - [ ] v5: `explain.look/shows/matters` for each case study and `explore.explain.matters`, from the real results; `curious.pValue` and notes
-- [ ] v5: `video.transcript` (four plain sentences); fill `glossary`; fix the `writing:` lines the checker prints
+- [ ] fill `glossary`; fix the `writing:` lines the checker prints
 - [ ] v5: look at the title on a phone. If Bagel Fat One feels too childish, switch to Lilita One (the only change is the font file and the first `@font-face` in `assets/app.css`)
-- [ ] `hero.question`; `pivot.body` (your two sentences); `pivot.handoff`; `poll.resultGap`; `sections[].name`; `further.doors[].line`; `further.prize.bodyAfterWork`
-- [ ] `pivot.decoders[1]`: one expert sentence on selective vulnerability
+- [ ] `pivot.body` (your two sentences); `pivot.handoff`; `sections[].name`; `further.doors[].line`; `further.prize.bodyAfterWork`
+- [ ] `insights[]`: verify the four insights' wording, and the six one-line cell-type descriptions in insight 3's knot (drafted from the table's own words)
 - [ ] Launchpad blurbs
 - [ ] `caseStudies[]`: each brief, each takeaway passage, model claim and limitation. These state findings, so they wait for real data
 - [ ] `prize`: who can enter, deadline, judging, privacy line; confirm the draft rubric
@@ -84,7 +87,7 @@ Runs the 18 v5 acceptance checks except Lighthouse at 390, 820 and 1440 px (need
 - [ ] `LICENCE`: paste in the full CC BY-NC 4.0 text
 - [ ] Remove `meta.PLACEHOLDER` last (it also removes the footer build note)
 
-Sentences already written for you to read through: `poll`, `pivot` (heading, rings, decoder cards 1 and 3), `lab.cheats`, `terms`, `prize` (rules, prompts, rubric), `ucas` (everything but the founder's note), `teachers`.
+Sentences already written for you to read through: `poll`, `insights`, `lab.cheats`, `terms`, `prize` (rules, prompts, rubric), `ucas` (everything but the founder's note), `teachers`.
 
 ## Privacy: what this site does and does not do
 

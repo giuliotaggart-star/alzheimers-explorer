@@ -23,7 +23,7 @@
     caseId: null, step: 0, view: 0, predictions: {}, strat: {}, didWork: false, showAllCases: false,
     sandbox: null, snapshotMade: false, showAllCells: false,
     cloze: new Map(),
-    poll: { answers: {}, classCode: '', submitted: null, index: 0, phase: 'ask' },
+    poll: { answers: {}, classCode: '', submitted: null, index: 0, phase: 'ask', codeOpen: false },
   };
 
   /* ---------- helpers ---------- */
@@ -722,7 +722,7 @@
   function homeSections() {
     const hasPoll = !!(data.poll && list(data.poll.items).length);
     const hasLab = !!(data.lab && list(data.series).length && list(data.donors).length);
-    const have = { question: !!data.hero, video: !!(data.video && isText(data.video.src)), poll: hasPoll, pivot: !!data.pivot, lab: hasLab && list(data.caseStudies).length > 0, explore: hasLab, further: !!data.further };
+    const have = { question: !!data.hero, video: !!(data.video && isText(data.video.src)), poll: hasPoll, pivot: list(data.insights).length > 0, lab: hasLab && list(data.caseStudies).length > 0, explore: hasLab, further: !!data.further };
     const wanted = Array.isArray(data.sections) ? data.sections : KNOWN.map((id) => ({ id }));
     const seen = new Set();
     return wanted.filter((x) => x && KNOWN.includes(x.id) && have[x.id] && !seen.has(x.id) && seen.add(x.id)).map((x) => Object.assign({ name: x.id }, x));
@@ -949,87 +949,163 @@
     }
   }
 
-  /* 002 · where the data comes from: a 30-second film with no words in it. The captions are HTML, timed to it. */
-  const ICON = {
-    play: 'M7 4.5v15l12-7.5z', pause: 'M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z',
-    soundOff: 'M4 9h4l5-4v14l-5-4H4zM16 9l5 6M21 9l-5 6', soundOn: 'M4 9h4l5-4v14l-5-4H4zM16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12',
-    again: 'M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5',
-  };
-  const icon = (name) => { const svg = s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' }); svg.append(s('path', { d: ICON[name], fill: /play|pause/.test(name) ? 'currentColor' : 'none', stroke: 'currentColor', 'stroke-width': /play|pause/.test(name) ? 0 : 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })); return svg; };
-  function secVideo(def, n) {
-    const v = data.video;
-    const L = v.labels || {};
-    const caps = list(v.captions).filter((c) => c && isNum(c.from) && isNum(c.to) && isText(c.text)).sort((a, b) => a.from - b.from);
-    const video = h('video', { muted: true, playsinline: true, preload: 'metadata', 'aria-describedby': 'film-captions' });
-    video.muted = true;
-    const caption = h('p', { class: 'caption', 'aria-hidden': 'true' });
-    const bar = h('span');
-    const film = h('div', { class: 'film' + (still() ? ' still' : '') });
-    const playBtn = h('button', { type: 'button', class: 'round', 'data-k': 'play' });
-    const soundBtn = h('button', { type: 'button', class: 'round', 'data-k': 'sound' });
-    const transcript = para(v.transcript, 'transcript');
-    let userPaused = false;
-    let failed = false;
-    let shown = -1;
-    const setPlayLabel = () => { const playing = !video.paused && !video.ended; playBtn.replaceChildren(icon(playing ? 'pause' : 'play')); playBtn.setAttribute('aria-label', (playing ? L.pause : L.play) || ''); };
-    const setSoundLabel = () => { soundBtn.replaceChildren(icon(video.muted ? 'soundOff' : 'soundOn')); soundBtn.setAttribute('aria-label', (video.muted ? L.soundOn : L.soundOff) || ''); soundBtn.setAttribute('aria-pressed', video.muted ? 'false' : 'true'); };
-    const showCaption = (t) => {
-      let i = caps.findIndex((c) => t >= c.from && t < c.to);
-      if (i < 0 && caps.length && (video.ended || t >= caps[caps.length - 1].to)) i = caps.length - 1;   // the last caption stays after the end
-      if (i === shown) return;
-      shown = i;
-      if (i < 0) { caption.classList.remove('on'); return; }
-      caption.textContent = fill(caps[i].text);
-      caption.classList.remove('on');
-      void caption.offsetWidth;
-      caption.classList.add('on');
+  /* 004 · the data: a five-step drawn explainer on the left, a decorative looping film beside it (below it on a phone).
+     One drawing morphs from step to step: the dots made in step 3 are the same dots in steps 4 and 5. */
+  const ICON = { play: 'M7 4.5v15l12-7.5z', pause: 'M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z' };
+  const icon = (name) => { const svg = s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' }); svg.append(s('path', { d: ICON[name], fill: 'currentColor' })); return svg; };
+
+  function dataScene() {
+    const cream = css('--cream', '#FBE9CF'), coral = css('--coral', '#F28B74'), peri = css('--peri', '#8F92E6'), muted = css('--muted', '#A8A29A'), line = css('--line', '#6B6B70');
+    const svg = s('svg', { class: 'dscene', viewBox: '0 0 480 300', role: 'img' });
+    const stroke = (el, o, w) => { el.setAttribute('fill', 'none'); el.setAttribute('stroke', cream); el.setAttribute('stroke-opacity', o); el.setAttribute('stroke-width', w); el.setAttribute('stroke-linecap', 'round'); el.setAttribute('stroke-linejoin', 'round'); return el; };
+    // the brain, in its own coordinates (260 x 220), drawn at (150, 34)
+    const brain = s('g', { transform: 'translate(150 34)' });
+    const outline = s('path', { d: 'M20 95 C8 55 38 14 82 12 C100 -4 150 -4 172 14 C215 8 250 40 244 76 C262 100 250 138 222 140 C214 158 184 164 168 152 C150 168 112 168 96 150 C60 156 24 134 20 95 Z' });
+    outline.setAttribute('fill', cream); outline.setAttribute('fill-opacity', 0.06); outline.setAttribute('stroke', cream); outline.setAttribute('stroke-width', 2.6); outline.setAttribute('stroke-linejoin', 'round');
+    const folds = ['M50 70 C66 50 86 66 104 46', 'M112 36 C132 60 152 40 176 56', 'M48 108 C78 92 96 116 124 98', 'M140 92 C164 72 190 100 218 82', 'M80 132 C106 118 126 138 152 124'].map((d) => stroke(s('path', { d }), 0.35, 2));
+    const cerebellum = stroke(s('path', { d: 'M150 150 C164 176 202 184 226 166 C218 148 192 142 170 146 Z' }), 0.8, 2.4);
+    const stem = stroke(s('path', { d: 'M124 156 C126 178 132 192 142 208' }), 0.8, 2.4);
+    const region = s('path', { d: 'M40 118 C70 108 100 124 128 134 C120 150 100 156 78 148 C54 142 40 132 40 118 Z', fill: coral, 'fill-opacity': 0.4 });
+    brain.append(outline, ...folds, cerebellum, stem, region);
+    // the tissue block
+    const block = s('g');
+    const slab = s('rect', { x: -23, y: -20, width: 46, height: 40, rx: 8, fill: peri, 'fill-opacity': 0.55, stroke: cream, 'stroke-width': 1.6, 'vector-effect': 'non-scaling-stroke' });
+    block.append(slab);
+    // the nuclei: one dot each. The first is the one that opens in step 4.
+    const rnd = seeded(5);
+    const cells = list(data.cellTypes);
+    const N = 27;
+    const dots = [];
+    for (let i = 0; i < N; i += 1) {
+      const c = cells.length ? colourOf(cells[i % cells.length]) : peri;
+      const el = s('circle', { cx: 0, cy: 0, r: 1, fill: c });
+      const home = { x: (rnd() - 0.5) * 34, y: (rnd() - 0.5) * 28 };
+      let p3; do { p3 = { x: 40 + rnd() * 400, y: 42 + rnd() * 216 }; } while (i > 0 && Math.hypot(p3.x - 240, p3.y - 150) < 78);
+      dots.push({ el, home, p3: i === 0 ? { x: 120, y: 120 } : p3 });
+    }
+    const hero = dots[0].el;
+    hero.setAttribute('stroke', cream); hero.setAttribute('stroke-width', 1.6); hero.setAttribute('vector-effect', 'non-scaling-stroke'); hero.setAttribute('stroke-opacity', 0);
+    // the strands inside the opened nucleus, counted one by one
+    const strandsG = s('g', { transform: 'translate(240 150)' });
+    const strandPaths = [];
+    for (let i = 0; i < 7; i += 1) {
+      const a = (i / 7) * Math.PI * 2 - Math.PI / 2, r0 = 22 + (i % 2) * 10;
+      const x = Math.cos(a) * r0, y = Math.sin(a) * r0;
+      const p = stroke(s('path', { d: `M${x - 10} ${y - 4} q6 -8 10 0 t10 0 t8 -2` }), 0.9, 3);
+      p.setAttribute('transform', `rotate(${(a * 180 / Math.PI) + 90} ${x} ${y})`);
+      strandsG.append(p); strandPaths.push(p);
+    }
+    // a chart frame: axes, a zero-based baseline, ticks and faint columns
+    const chart = s('g');
+    chart.append(stroke(s('line', { x1: 70, y1: 38, x2: 70, y2: 252 }), 0.7, 2), stroke(s('line', { x1: 70, y1: 252, x2: 450, y2: 252 }), 0.7, 2));
+    [202, 152, 102, 52].forEach((y) => { chart.append(stroke(s('line', { x1: 64, y1: y, x2: 450, y2: y }), 0.13, 1)); chart.append(stroke(s('line', { x1: 62, y1: y, x2: 70, y2: y }), 0.7, 2)); });
+    [0, 1, 2].forEach((i) => chart.append(stroke(s('line', { x1: 133 + i * 127, y1: 252, x2: 133 + i * 127, y2: 258 }), 0.7, 2)));
+    chart.append(s('rect', { x: 196, y: 120, width: 120, height: 76, rx: 4, fill: cream, 'fill-opacity': 0.05 }), stroke(s('line', { x1: 196, y1: 158, x2: 316, y2: 158 }), 0.25, 2));
+    svg.append(chart, brain, block, ...dots.slice(1).map((d) => d.el), hero, strandsG);
+
+    const tf = (x, y, k) => `translate(${x}px, ${y}px) scale(${k})`;
+    const ease = 'cubic-bezier(.2,.8,.2,1)';
+    const put = (el, st, animate) => {
+      el.style.transition = animate ? `transform ${st.d || 900}ms ${st.ease || ease} ${st.delay || 0}ms, opacity ${st.od || 500}ms ease ${st.odelay != null ? st.odelay : (st.delay || 0)}ms` : 'none';
+      if (st.x != null) el.style.transform = tf(st.x, st.y, st.k);
+      el.style.opacity = st.o;
     };
-    const tick = () => { const d = video.duration || 30; bar.style.setProperty('--t', Math.min(1, video.currentTime / d)); showCaption(video.currentTime); };
-    const fail = () => {
-      if (failed) return;
-      failed = true;
-      film.classList.add('failed');
-      video.removeAttribute('src');
-      if (transcript) transcript.hidden = false;
-      checkIssues.add(fill(ui('checkVideoMissing'), { src: v.src }));
-      if (checkMode) markPlaceholders();
-    };
-    const tryPlay = () => { if (failed || still() || userPaused || video.ended) return; const p = video.play(); if (p && p.catch) p.catch(() => {}); };
-    video.addEventListener('timeupdate', tick);
-    video.addEventListener('seeked', tick);
-    video.addEventListener('play', setPlayLabel);
-    video.addEventListener('pause', setPlayLabel);
-    video.addEventListener('ended', () => { film.classList.add('ended'); setPlayLabel(); showCaption(video.duration || 0); });
-    video.addEventListener('error', fail);
-    playBtn.addEventListener('click', () => {
-      if (failed) return;
-      if (video.paused || video.ended) { userPaused = false; if (video.ended) video.currentTime = 0; film.classList.remove('ended'); const p = video.play(); if (p && p.catch) p.catch(() => {}); } else { userPaused = true; video.pause(); }
-    });
-    soundBtn.addEventListener('click', () => { video.muted = !video.muted; setSoundLabel(); });
-    setPlayLabel(); setSoundLabel();
-    if (transcript) transcript.hidden = !still();
-    // Is the file there? If not, the section still stands: heading, transcript, button, and a #check failure.
-    fetch(v.src, { method: 'HEAD', cache: 'no-store' }).then((res) => {
-      if (!res.ok) { fail(); return; }
-      if (isText(v.poster)) video.setAttribute('poster', v.poster);
-      video.setAttribute('src', v.src);
-      if ('IntersectionObserver' in window) {
-        new IntersectionObserver((es) => es.forEach((e) => { if (e.intersectionRatio >= 0.6) tryPlay(); else if (!video.paused) video.pause(); }), { threshold: [0, 0.6, 1] }).observe(film);
+    let token = 0;
+    function set(step, animate) {
+      const t = ++token;
+      const A = animate && !still();
+      // brain and its region
+      brain.style.transition = A ? 'opacity 700ms ease' : 'none'; brain.style.opacity = [1, 1, 0.14, 0.1, 0][step];
+      region.style.transition = A ? 'opacity 500ms ease' : 'none'; region.style.opacity = step === 1 ? 1 : 0;
+      // the block lifts out of the side of the brain, then breaks up
+      put(block, step === 0 ? { x: 234, y: 170, k: 0.25, o: 0 } : step === 1 ? { x: 84, y: 190, k: 2.4, o: 1, delay: 0, odelay: 0, od: 300 } : { x: 84, y: 190, k: 2.4, o: 0, od: 500, delay: 0 }, A);
+      if (step === 1 && A) { block.style.transition = `transform 1100ms ${ease} 350ms, opacity 300ms ease 0ms`; }
+      dots.forEach((d, i) => {
+        const e = d.el;
+        const inBlock = { x: 84 + d.home.x * 2.4, y: 190 + d.home.y * 2.4, k: 3.1, o: 0.9 };
+        if (step === 0) put(e, { x: 234, y: 170, k: 0.1, o: 0 }, A);
+        else if (step === 1) put(e, Object.assign({ delay: 350, od: 400, odelay: 350, d: 1100 }, inBlock), A);
+        else if (step === 2) put(e, { x: d.p3.x, y: d.p3.y, k: i === 0 ? 8 : 6.5, o: 1, d: 1100, delay: i * 28, od: 500 }, A);
+        else if (step === 3) { put(e, i === 0 ? { x: 240, y: 150, k: 62, o: 1, d: 900 } : { x: d.p3.x, y: d.p3.y, k: 4.2, o: 0.32, d: 700 }, A); }
+        else put(e, i === 0 ? { x: 240, y: 70, k: 9, o: 1, d: 800 } : { x: 240, y: 70, k: 9, o: 0, d: 800, delay: i * 14, odelay: 520, od: 300 }, A);
+      });
+      // the opened nucleus: a ring, then strands drawn and counted one after another
+      hero.style.transition = A ? 'fill-opacity 600ms ease, stroke-opacity 600ms ease, fill 500ms ease' : 'none';
+      hero.setAttribute('fill-opacity', step === 3 ? 0.14 : 1); hero.style.strokeOpacity = step === 3 ? 0.9 : 0;
+      hero.style.fill = step === 4 ? coral : (cells.length ? colourOf(cells[0]) : peri);
+      strandsG.style.transition = A ? 'opacity 400ms ease' : 'none'; strandsG.style.opacity = step === 3 ? 1 : 0;
+      strandPaths.forEach((p, i) => {
+        const L = p.getTotalLength ? p.getTotalLength() : 40;
+        p.style.strokeDasharray = L;
+        p.style.transition = A ? `stroke-dashoffset 500ms ease ${600 + i * 130}ms, stroke 300ms ease ${1500 + i * 260}ms` : 'none';
+        p.style.strokeDashoffset = step === 3 ? 0 : L;
+        p.style.stroke = step === 3 ? coral : cream;
+      });
+      // the chart arrives, and the single dot drops on to it
+      chart.style.transition = A ? 'opacity 700ms ease 450ms' : 'none'; chart.style.opacity = step === 4 ? 1 : 0;
+      if (step === 4) {
+        const drop = { x: 258, y: 158, k: 9, o: 1, d: 750, ease: 'cubic-bezier(.3,1.6,.5,1)' };
+        if (A) setTimeout(() => { if (token === t) put(hero, drop, true); }, 900); else put(hero, drop, false);
       }
-    }, fail);
-    api.video = { el: video };
-    film.append(
-      h('div', { class: 'halo', 'aria-hidden': 'true' }),
-      h('div', { class: 'frame' }, video, caption),
-      h('div', { class: 'filmbar', 'aria-hidden': 'true' }, bar),
-      h('div', { class: 'filmctl' }, playBtn, soundBtn),
-      h('div', { class: 'sr', id: 'film-captions' }, isText(v.captionsHeading) && h('p', { text: v.captionsHeading }), h('ol', {}, caps.map((c) => h('li', { text: fill(c.text) })))));
-    const again = chip(L.again, { onclick: () => { userPaused = false; film.classList.remove('ended'); video.currentTime = 0; shown = -1; const p = video.play(); if (p && p.catch) p.catch(() => {}); }, 'data-k': 'again' }, icon('again'));
-    const sec = sectionEl(def, 'filmsec', [badge(n, def.name), h('h2', { class: 'sech' }, fillNodes(v.heading))], [film, transcript, h('div', { class: 'filmend' }, again, nextPill(def, v.cta))], null);
-    return sec;
+    }
+    set(0, false);
+    return { svg, set };
   }
 
-  /* 003 · what you think: one statement per panel, then the result as a stat card */
+  function secVideo(def, n) {
+    const v = data.video || {};
+    const steps = list(data.dataSteps);
+    const last = steps.length - 1;
+    let step = 0;
+    const scene = dataScene();
+    const caption = h('p', { class: 'dcap', 'aria-live': 'polite' });
+    const stepNote = h('span', { class: 'sr' });
+    const dots = h('ol', { class: 'ddots', 'aria-hidden': 'true' }, steps.map(() => h('li')));
+    const foot = h('p', { class: 'soft dfoot' }, fillNodes(v.footnote));
+    const goLab = () => go($('lab') ? 'lab' : nextId(def));
+    const next = pill(v.nextLabel, () => { if (step < last) { step += 1; render(true); } else goLab(); }, { 'data-k': 'next' });
+    function render(animate) {
+      scene.set(step, animate);
+      scene.svg.setAttribute('aria-label', (steps[step] || {}).alt || '');
+      caption.textContent = fill((steps[step] || {}).caption || '');
+      stepNote.textContent = fill(v.stepLabel, { n: step + 1, total: steps.length });
+      [...dots.children].forEach((li, i) => { li.classList.toggle('on', i <= step); li.classList.toggle('cur', i === step); });
+      foot.hidden = step !== last;
+      next.textContent = step === last ? v.finalLabel : v.nextLabel;
+    }
+    render(false);
+
+    // the film: decoration only. Muted, looping, no controls but a small pause button. If the file is missing the panel simply is not there.
+    const video = h('video', { muted: true, loop: true, playsinline: true, preload: 'metadata', tabindex: '-1' });
+    video.muted = true;
+    const pauseBtn = h('button', { type: 'button', class: 'round vpause', 'data-k': 'pause' });
+    const panel = h('div', { class: 'vpanel', hidden: true }, h('div', { class: 'vframe', 'aria-hidden': 'true' }, video), pauseBtn);
+    let userPaused = false;
+    const setPause = () => { const playing = !video.paused; pauseBtn.replaceChildren(icon(playing ? 'pause' : 'play')); pauseBtn.setAttribute('aria-label', (playing ? v.pauseLabel : v.playLabel) || ''); };
+    const tryPlay = () => { if (still() || userPaused) return; const p = video.play(); if (p && p.catch) p.catch(() => {}); };
+    video.addEventListener('play', setPause); video.addEventListener('pause', setPause);
+    pauseBtn.addEventListener('click', () => { if (video.paused) { userPaused = false; const p = video.play(); if (p && p.catch) p.catch(() => {}); } else { userPaused = true; video.pause(); } });
+    setPause();
+    const grid = h('div', { class: 'dgrid nofilm' });
+    const missing = () => { panel.hidden = true; grid.classList.add('nofilm'); checkIssues.add(fill(ui('checkVideoMissing'), { src: v.src })); if (checkMode) markPlaceholders(); };
+    if (isText(v.src)) {
+      fetch(v.src, { method: 'HEAD', cache: 'no-store' }).then((res) => {
+        if (!res.ok) { missing(); return; }
+        if (isText(v.poster)) video.setAttribute('poster', v.poster);
+        video.setAttribute('src', v.src);
+        panel.hidden = false; grid.classList.remove('nofilm');
+        if ('IntersectionObserver' in window) new IntersectionObserver((es) => es.forEach((e) => { if (e.intersectionRatio >= 0.4) tryPlay(); else if (!video.paused) video.pause(); }), { threshold: [0, 0.4, 1] }).observe(panel);
+      }, missing);
+    }
+    api.video = { el: video };
+
+    const explainer = h('div', { class: 'dexplain' },
+      scene.svg, caption, stepNote, foot,
+      h('div', { class: 'dbar' }, dots, next));
+    return sectionEl(def, 'datasec', [badge(n, def.name), h('h2', { class: 'sech' }, fillNodes(v.heading))], (grid.append(explainer, panel), grid), null);
+  }
+
+  /* 002 · what do you already know: one statement at a time, three answers, then the score and a plain reason for each */
   function secPoll(def, n) {
     const poll = data.poll;
     const items = list(poll.items);
@@ -1038,87 +1114,83 @@
     const endpoint = isUrl((data.config || {}).pollEndpoint) ? data.config.pollEndpoint : null;
     const P = state.poll;
     const box = h('div', { class: 'pollbox' });
-    const csv = (rec) => {
-      const hd = ['submitted', 'classCode', ...items.map((i) => i.id), 'score'];
-      const row = [rec.at, rec.classCode, ...items.map((i) => rec.answers[i.id] || ''), rec.score];
-      return [hd, row].map((r) => r.map((c) => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\r\n');
-    };
+    let timer = 0;
     const answered = () => items.filter((i) => P.answers[i.id]).length;
-    const firstOpen = () => items.findIndex((i) => !P.answers[i.id]);
+    const syncRetake = () => { const el = $('retake'); if (el) el.hidden = !P.submitted; };
     const paint = (focus) => keepScroll(box, () => { box.replaceChildren(...view().flat(Infinity).filter(Boolean)); focusIn(box, focus); });
-    const choose = (k) => { P.answers[items[P.index].id] = k; paint('c-' + k); };
-    const advance = () => {
-      const open = firstOpen();
-      if (P.index < items.length - 1) P.index += 1;
-      else if (open >= 0) P.index = open;
-      else P.phase = 'code';
-      paint(P.phase === 'code' ? 'code' : 'c-true');
+    // choosing an answer shows it at once, then moves on after 400ms (after the last statement: to the end screen)
+    const choose = (k) => {
+      if (P.phase !== 'ask') return;
+      clearTimeout(timer);
+      P.answers[items[P.index].id] = k;
+      paint('c-' + k);
+      timer = setTimeout(() => {
+        if (P.index < items.length - 1) { P.index += 1; paint('c-true'); }
+        else { P.phase = 'end'; paint('submit'); }
+      }, 400);
     };
-    const dots = () => h('div', { class: 'pdots', role: 'group', 'aria-label': fill(poll.ofLabel, { n: P.index + 1, total: items.length }) },
-      items.map((it, i) => h('button', { type: 'button', class: 'pdot' + (P.answers[it.id] ? ' on' : '') + (P.phase === 'ask' && i === P.index ? ' cur' : ''), 'aria-label': fill(poll.ofLabel, { n: i + 1, total: items.length }),
-        'aria-current': P.phase === 'ask' && i === P.index ? 'step' : null, onclick: () => { P.phase = 'ask'; P.index = i; paint('c-true'); } })));
-    const tint = css('--peri', '#8F92E6');
     const askPanel = () => {
       const it = items[P.index];
       const mine = P.answers[it.id];
-      return panel(tint, 'pollpanel', [
-        h('div', { class: 'steptop' }, monoLabel(fill(poll.ofLabel, { n: P.index + 1, total: items.length }), 'p'), dots()),
+      return panel(null, 'pollpanel', [
+        monoLabel(fill(poll.ofLabel, { n: P.index + 1, total: items.length }), 'p'),
         h('p', { class: 'stmt', id: 'stmt' }, `“${it.statement}”`),
         h('div', { class: 'opts', role: 'group', 'aria-labelledby': 'stmt' }, keys.map((k) => h('button', { type: 'button', class: 'opt', 'aria-pressed': mine === k ? 'true' : 'false', 'data-k': 'c-' + k, onclick: () => choose(k) }, names[k] || k))),
-        h('div', { class: 'stepnav' },
-          P.index > 0 ? link(poll.backLabel, () => { P.index -= 1; paint('c-true'); }) : h('span'),
-          pill(P.index === items.length - 1 && answered() === items.length ? poll.submitLabel : poll.nextLabel, advance, { disabled: !mine, 'data-k': 'next' }))]);
+        P.index > 0 ? link(poll.backLabel, () => { clearTimeout(timer); P.index -= 1; paint('c-true'); }) : null]);
     };
-    const codePanel = () => h('form', { class: 'card pollpanel', novalidate: true, onsubmit: (ev) => {
+    const submit = (ev) => {
       ev.preventDefault();
       const score = items.filter((i) => P.answers[i.id] === i.correct).length;
       P.submitted = { at: new Date().toISOString(), classCode: P.classCode.trim().slice(0, 24), answers: Object.assign({}, P.answers), score };
       P.phase = 'result';
       store.set('poll', P.submitted);
       if (endpoint) { try { fetch(endpoint, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(P.submitted) }).catch(() => {}); } catch (e) { /* offline: the result is still shown */ } }
+      syncRetake();
       paint('result');
       if (hooks.pivot) hooks.pivot();
-    } },
-      isText(poll.classCodeLabel) && h('div', { class: 'field' },
-        h('label', { for: 'classcode', class: 'label', text: poll.classCodeLabel }),
+    };
+    // after statement six: one big pill. The class code stays out of sight until asked for.
+    const endPanel = () => h('form', { class: 'card pollpanel pollend', novalidate: true, onsubmit: submit },
+      h('button', { type: 'submit', class: 'pill block', 'data-k': 'submit' }, poll.submitLabel || ''),
+      !P.codeOpen && isText(poll.classCodeLink) ? link(poll.classCodeLink, () => { P.codeOpen = true; paint('code'); }, { class: 'link quiet', 'data-k': 'codelink' }) : null,
+      P.codeOpen && h('div', { class: 'field' },
+        h('label', { for: 'classcode', class: 'label', text: poll.classCodeLabel || '' }),
         h('input', { id: 'classcode', 'data-k': 'code', type: 'text', maxlength: '24', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', value: P.classCode, 'aria-describedby': isText(poll.classCodeHint) ? 'classcode-hint' : null, oninput: (ev) => { P.classCode = ev.target.value; } }),
         isText(poll.classCodeHint) && h('p', { id: 'classcode-hint', class: 'soft', text: poll.classCodeHint })),
-      para(endpoint ? poll.privacyShared : poll.privacyLocal, 'soft'),
-      h('div', { class: 'stepnav' }, link(poll.backLabel, () => { P.phase = 'ask'; P.index = items.length - 1; paint('c-true'); }), h('button', { type: 'submit', class: 'pill', text: poll.submitLabel || '' })));
-
+      endpoint ? para(poll.privacyShared, 'soft') : null,
+      link(poll.backLabel, () => { P.phase = 'ask'; P.index = items.length - 1; paint('c-true'); }, { 'data-k': 'back' }));
     const resultView = () => {
       const done = P.submitted;
-      const mean = items.reduce((a, i) => a + ((i.benchmark || {})[i.correct] || 0), 0) / items.length;
-      const wrongForMost = items.filter((i) => isNum((i.benchmark || {})[i.correct]) && i.benchmark[i.correct] < 50).length;
-      return [h('div', { class: 'statgrid' },
-        h('div', { tabindex: '-1', 'data-k': 'result' }, statCard(css('--coral', '#F28B74'), poll.scoreLabel, String(done.score), fill(poll.scoreOf, { total: items.length }), fill(poll.resultCompare, { benchmarkMean: qty(mean, '%', 0) }))),
-        panel(tint, '', [
-          wrongForMost > 0 && para(poll.resultGap, '', { count: wrongForMost }),
-          h('ol', { class: 'rows' }, items.map((item) => {
-            const b = item.benchmark || {};
-            const mine = done.answers[item.id];
-            const right = mine === item.correct;
-            const total = keys.reduce((a, k) => a + (isNum(b[k]) ? b[k] : 0), 0) || 1;
-            return h('li', {},
-              h('div', { class: 'rowtop' }, h('p', {}, `“${item.statement}”`), chip((right ? poll.rightLabel : poll.wrongLabel) || '', { class: 'chip verdict' })),
-              h('div', { class: 'bar', role: 'img', 'aria-label': [poll.benchmarkLabel, keys.map((k) => `${names[k] || k} ${qty(b[k], '%', 1)}`).join(', '), isText(poll.yourAnswer) && `${poll.yourAnswer}: ${names[mine] || mine}`].filter(isText).join('. ') },
-                keys.map((k) => (isNum(b[k]) ? h('span', { class: 'seg' + (k === item.correct ? ' correct' : ''), style: `width:${(b[k] / total) * 100}%` }, mine === k && h('span', { class: 'you' })) : null))),
-              h('p', { class: 'label' }, keys.map((k, i) => h('span', {}, `${names[k] || k} ${qty(b[k], '%', 0)}`, mine === k && ` (${ui('you')})`, i < keys.length - 1 ? ' · ' : ''))));
-          })),
-          (isText(poll.benchmarkSource) || isUrl(poll.benchmarkSourceUrl)) && h('p', { class: 'soft' }, poll.benchmarkSource || '', ' ', isUrl(poll.benchmarkSourceUrl) && linkOut(poll.benchmarkSourceUrl, poll.benchmarkSourceUrl.replace(/^https:\/\/([^/]+).*$/, '$1'))),
-          h('div', { class: 'links' },
-            link(poll.exportLabel, () => saveBlob(new Blob([csv(done)], { type: 'text/csv' }), 'unravel-poll.csv')),
-            link(poll.retakeLabel, () => { P.submitted = null; P.answers = {}; P.index = 0; P.phase = 'ask'; paint('c-true'); if (hooks.pivot) hooks.pivot(); }),
-            link(poll.clearLabel, () => { store.del('poll'); P.submitted = null; P.answers = {}; P.classCode = ''; P.index = 0; P.phase = 'ask'; paint('c-true'); if (hooks.pivot) hooks.pivot(); }))])),
-      h('div', { class: 'actions' }, nextPill(def, poll.resultCta))];
+      return [
+        h('div', { class: 'stat score', tabindex: '-1', 'data-k': 'result' }, h('p', { class: 'num' }, fill(poll.scoreText, { score: done.score, total: items.length }))),
+        panel(null, 'pollresult', [h('ol', { class: 'whyrows' }, items.map((item) => {
+          const mine = done.answers[item.id];
+          const unsure = !mine || mine === 'dk';
+          const right = mine === item.correct;
+          const verdict = unsure ? names.dk : right ? poll.rightLabel : poll.wrongLabel;
+          return h('li', {},
+            h('span', { class: 'mark ' + (unsure ? 'na' : right ? 'yes' : 'no'), role: 'img', 'aria-label': verdict || '' }, unsure ? '–' : right ? '✓' : '✗'),
+            h('div', { class: 'whybody' },
+              h('p', { class: 'wstmt' }, `“${item.statement}”`),
+              h('p', { class: 'label' }, `${poll.correctAnswer || ''}: ${names[item.correct] || item.correct}`),
+              isText(item.why) && h('p', { class: 'soft' }, item.why)));
+        }))]),
+        h('div', { class: 'actions' }, nextPill(def, poll.resultCta))];
     };
     function view() {
       if (P.phase === 'result' && P.submitted) return resultView();
-      if (P.phase === 'code' && answered() === items.length) return [codePanel()];
+      if (P.phase === 'end' && answered() === items.length) return [endPanel()];
       P.phase = 'ask';
       return [askPanel()];
     }
+    // "Take the poll again" lives in the footer
+    hooks.retake = () => {
+      clearTimeout(timer); store.del('poll');
+      P.submitted = null; P.answers = {}; P.classCode = ''; P.index = 0; P.phase = 'ask'; P.codeOpen = false;
+      syncRetake(); paint(null); if (hooks.pivot) hooks.pivot(); go('poll');
+    };
     paint(null);
+    syncRetake();
     api.poll = {
       key(ev) {
         if (P.phase !== 'ask') return false;
@@ -1127,55 +1199,318 @@
         return false;
       },
     };
-    // v5: the hero question becomes this section's one heading
-    return sectionEl(def, 'poll', head(n, def, (data.hero || {}).question, poll.framing), box, null);
+    return sectionEl(def, 'poll', head(n, def, poll.heading || (data.hero || {}).question, poll.framing), box, null);
   }
 
-  /* 004 · the pivot: the poll's hinge statement, the distinction, and three nested rings */
-  function secPivot(def, n) {
-    const pv = data.pivot;
-    const poll = data.poll || {};
-    const names = poll.options || {};
-    const item = byId(poll.items, poll.pivotItemId);
-    const rings = pv.rings || {};
-    const verdict = h('p', { class: 'lead' });
-    const yours = h('p', { class: 'soft' });
-    const refresh = () => {
-      if (!item) return;
-      verdict.textContent = [pv.verdictLabel, names[item.correct] || item.correct].filter(isText).join(' ');
-      const mine = state.poll.submitted && state.poll.submitted.answers[item.id];
-      const b = item.benchmark || {};
-      yours.textContent = [mine && isText(poll.yourAnswer) ? `${poll.yourAnswer}: ${names[mine] || mine}.` : '',
-        isText(poll.benchmarkLabel) && isNum(b[item.correct]) ? `${poll.benchmarkLabel}: ${names[item.correct] || item.correct} ${qty(b[item.correct], '%', 1)}.` : ''].filter(Boolean).join(' ');
-    };
-    hooks.pivot = refresh;
-    refresh();
-    // The picture: three nested dotted rings, and at the core the cells, sorted into six clusters in the six cell colours.
-    const svg = s('svg', { viewBox: '0 0 400 400', role: 'img', 'aria-label': [rings.outer, rings.inner, rings.core].filter(isText).join(' › ') });
-    let seed = 7;
-    const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-    const g1 = s('g', { class: 'g1' }); g1.append(s('circle', { class: 'r', cx: 200, cy: 200, r: 190 }), s('text', { x: 200, y: 44 }, (rings.outer || '').toUpperCase()));
-    const g2 = s('g', { class: 'g2' }); g2.append(s('circle', { class: 'r', cx: 200, cy: 236, r: 128 }), s('text', { x: 200, y: 140 }, (rings.inner || '').toUpperCase()));
-    const g3 = s('g', { class: 'g3' }); g3.append(s('circle', { class: 'r r3', cx: 200, cy: 300, r: 58 }), s('text', { x: 200, y: 230 }, (rings.core || '').toUpperCase()));
-    const cells = list(data.cellTypes).slice(0, 6);
-    cells.forEach((c, k) => {
-      const a = (k / cells.length) * Math.PI * 2 - Math.PI / 2;
-      const cx = 200 + 30 * Math.cos(a);
-      const cy = 300 + 30 * Math.sin(a);
-      for (let i = 0; i < 9; i += 1) { const rr = 11 * Math.sqrt(rnd()); const t = rnd() * Math.PI * 2; g3.append(s('circle', { cx: cx + rr * Math.cos(t), cy: cy + rr * Math.sin(t), r: 2.6, fill: colourOf(c), 'fill-opacity': 0.9 })); }
+  /* 003 · what dementia is: four full-height screens, one thread down the left, a knot to unravel on three of them.
+     Each screen: a headline, a two-line body, one hand-drawn graphic and one Next pill. A graphic plays once when its screen is 60% in view, then stays still. */
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const easeIO = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  const hexMix = (a, b, t) => '#' + [1, 3, 5].map((i) => Math.round(lerp(parseInt(a.slice(i, i + 2), 16), parseInt(b.slice(i, i + 2), 16), t)).toString(16).padStart(2, '0')).join('');
+  // a smooth curve through points: cubic segments whose handles share one direction at every join
+  function smoothPath(p, startDir) {
+    const n = p.length, dist = (a, b) => Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const unit = (a, b) => ({ x: (b.x - a.x) / dist(a, b), y: (b.y - a.y) / dist(a, b) });
+    const dir = p.map((q, i) => {
+      if (i === 0) return startDir;
+      if (i === n - 1) return unit(p[i - 1], q);
+      const a = unit(p[i - 1], q), b = unit(q, p[i + 1]), u = { x: a.x + b.x, y: a.y + b.y }, m = Math.hypot(u.x, u.y) || 1;
+      return { x: u.x / m, y: u.y / m };
     });
-    svg.append(g1, g2, g3);
-    const ringsEl = h('div', { class: 'rings', 'data-beat': still() ? '3' : '0' }, svg);
-    hooks.pivotBeats = () => { if (ringsEl.dataset.beat !== '3') { [1, 2, 3].forEach((i) => setTimeout(() => { ringsEl.dataset.beat = String(Math.max(i, Number(ringsEl.dataset.beat))); }, i * 600)); } };
-    const dec = list(pv.decoders);
-    const tints = [css('--rose', '#E9A3A0'), css('--peri', '#8F92E6'), css('--coral', '#F28B74')];
-    const visual = [
-      h('div', { class: 'pivotgrid' },
-        h('div', { class: 'beats' }, item && h('blockquote', { class: 'pq' }, `“${item.statement}”`), item && verdict, item && yours, paras(pv.body), para(pv.handoff)),
-        ringsEl),
-      dec.length > 0 && h('div', { class: 'stack', style: 'display:flex;flex-direction:column;gap:16px;margin-top:40px' }, monoLabel(pv.decodersHeading, 'p'),
-        h('ul', { class: 'decoders' }, dec.map((d) => h('li', {}, h('p', { class: 't', text: d.title || '' }), para(d.body, 's')))))];
-    return sectionEl(def, 'pivot', [badge(n, def.name), h('h2', { class: 'sech' }, fillNodes(pv.heading))], visual, nextPill(def, pv.cta));
+    let d = `M${p[0].x.toFixed(2)} ${p[0].y.toFixed(2)}`;
+    for (let i = 0; i < n - 1; i += 1) {
+      const k = dist(p[i], p[i + 1]) / 3;
+      d += `C${(p[i].x + dir[i].x * k).toFixed(2)} ${(p[i].y + dir[i].y * k).toFixed(2)} ${(p[i + 1].x - dir[i + 1].x * k).toFixed(2)} ${(p[i + 1].y - dir[i + 1].y * k).toFixed(2)} ${p[i + 1].x.toFixed(2)} ${p[i + 1].y.toFixed(2)}`;
+    }
+    return d;
+  }
+  // a seeded scatter, so every visit draws the same dots
+  const seeded = (seed) => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const settle = (el, ms) => { el.style.transition = `transform ${ms}ms cubic-bezier(.2,.8,.2,1), opacity ${ms}ms ease`; };
+
+  // each graphic returns { el, play(), final() }: play() runs once, final() shows the finished picture straight away
+  function gfxCauses(it) {
+    const lab = it.graphic || {};
+    const svg = s('svg', { class: 'gfx', viewBox: '0 0 400 300', role: 'img', 'aria-label': it.alt || '' });
+    const coral = css('--coral', '#F28B74'), cream = css('--cream', '#FBE9CF'), bg = css('--bg', '#17171B');
+    const defs = s('defs');
+    const grad = s('radialGradient', { id: 'causeglow' });
+    grad.append(s('stop', { offset: '0%', 'stop-color': coral, 'stop-opacity': 0.55 }), s('stop', { offset: '100%', 'stop-color': coral, 'stop-opacity': 0 }));
+    defs.append(grad);
+    const whole = s('circle', { cx: 200, cy: 152, r: 138, fill: cream, 'fill-opacity': 0.07, stroke: cream, 'stroke-opacity': 0.25, 'stroke-width': 1.5 });
+    const title = s('text', { x: 200, y: 20, 'text-anchor': 'middle', fill: cream, 'font-size': 13, 'letter-spacing': 2, 'font-family': css('--mono', 'monospace') }, (lab.dementia || '').toUpperCase());
+    const halo = s('circle', { cx: 150, cy: 168, r: 112, fill: 'url(#causeglow)', opacity: 0 });
+    const pieces = [
+      { cx: 150, cy: 168, r: 70, fill: coral, big: true },
+      { cx: 278, cy: 100, r: 30, fill: css('--peri', '#8F92E6') },
+      { cx: 312, cy: 172, r: 24, fill: css('--rose', '#E9A3A0') },
+      { cx: 262, cy: 236, r: 21, fill: css('--lilac', '#C9C2F2') },
+    ].map((p) => {
+      const g = s('g', { class: 'piece' });
+      g.append(s('circle', { cx: p.cx, cy: p.cy, r: p.r, fill: p.fill }));
+      if (p.big && lab.alzheimers) {
+        const words = String(lab.alzheimers).split(' ');
+        const t = s('text', { x: p.cx, y: p.cy - (words.length - 1) * 8 + 5, 'text-anchor': 'middle', fill: bg, 'font-size': 15, 'font-weight': 700 });
+        words.forEach((w, i) => t.append(s('tspan', { x: p.cx, dy: i ? 18 : 0 }, w)));
+        g.append(t);
+      }
+      return Object.assign(p, { g });
+    });
+    svg.append(defs, whole, title, halo, ...pieces.map((p) => p.g));
+    const home = (p) => `translate(${200 - p.cx}px, ${152 - p.cy}px) scale(0.3)`;
+    const show = (on, ms) => {
+      pieces.forEach((p, i) => { p.g.style.transformBox = 'fill-box'; p.g.style.transformOrigin = 'center'; settle(p.g, ms); p.g.style.transitionDelay = on ? `${i * 90}ms` : '0ms'; p.g.style.transform = on ? 'none' : home(p); p.g.style.opacity = on ? 1 : 0; });
+      halo.style.transition = `opacity ${ms}ms ease ${on ? ms * 0.7 : 0}ms`; halo.style.opacity = on ? 1 : 0;
+    };
+    show(false, 0);
+    return { el: svg, play: () => requestAnimationFrame(() => requestAnimationFrame(() => show(true, 1100))), final: () => show(true, 0) };
+  }
+
+  // two neurons; plaques in the gap and tangles inside one. opts choose which of the two to draw (the panel shows them one at a time).
+  function neuronScene(alt, opts) {
+    const o = opts || { plaque: true, tangle: true };
+    const svg = s('svg', { class: 'gfx', viewBox: '0 0 400 300', role: alt ? 'img' : null, 'aria-label': alt || null, 'aria-hidden': alt ? null : 'true' });
+    const lilac = css('--lilac', '#C9C2F2'), peri = css('--peri', '#8F92E6'), coral = css('--coral', '#F28B74'), rose = css('--rose', '#E9A3A0'), cream = css('--cream', '#FBE9CF');
+    const branch = (d) => s('path', { d, fill: 'none', stroke: peri, 'stroke-width': 3, 'stroke-linecap': 'round', opacity: 0.8 });
+    const left = s('g'), right = s('g');
+    left.append(branch('M92 140 C130 110 150 100 178 112'), branch('M96 150 C132 150 152 150 182 150'), branch('M92 162 C126 190 150 200 178 190'), branch('M70 128 C50 100 40 84 28 70'), branch('M70 172 C50 200 40 216 28 232'),
+      s('circle', { cx: 80, cy: 150, r: 28, fill: peri, 'fill-opacity': 0.35, stroke: peri, 'stroke-width': 3 }));
+    right.append(branch('M308 140 C270 110 250 100 222 112'), branch('M304 150 C268 150 248 150 218 150'), branch('M308 162 C274 190 250 200 222 190'), branch('M330 128 C350 100 360 84 372 70'), branch('M330 172 C350 200 360 216 372 232'),
+      s('circle', { cx: 320, cy: 150, r: 28, fill: peri, 'fill-opacity': 0.35, stroke: peri, 'stroke-width': 3 }));
+    const rnd = seeded(11);
+    const plaques = s('g');
+    const dots = [];
+    for (let i = 0; i < 9; i += 1) { const c = s('circle', { cx: 200 + (rnd() - 0.5) * 34, cy: 150 + (rnd() - 0.5) * 70, r: 4 + rnd() * 5, fill: coral }); dots.push(c); plaques.append(c); }
+    const tangles = s('g');
+    const strands = ['M304 142 C312 128 322 158 332 144 S340 132 336 150', 'M303 154 C314 166 324 138 334 156 S338 168 332 162', 'M308 148 C316 140 320 162 330 150'].map((d) => { const p = s('path', { d, fill: 'none', stroke: rose, 'stroke-width': 3.2, 'stroke-linecap': 'round' }); tangles.append(p); return p; });
+    svg.append(left, right);
+    if (o.plaque) svg.append(plaques);
+    if (o.tangle) svg.append(tangles);
+    const reveal = (stage, ms) => {   // stage 0: nothing, 1: plaques, 2: plaques and tangles
+      dots.forEach((c, i) => { c.style.transformBox = 'fill-box'; c.style.transformOrigin = 'center'; c.style.transition = ms ? `transform 500ms ease ${i * 70}ms, opacity 500ms ease ${i * 70}ms` : 'none'; c.style.transform = stage >= 1 || !o.tangle || !o.plaque ? (o.plaque && stage >= 1 ? 'none' : 'scale(0)') : 'scale(0)'; c.style.opacity = o.plaque && stage >= 1 ? 1 : 0; });
+      strands.forEach((p, i) => { const len = p.getTotalLength ? p.getTotalLength() : 60; p.style.strokeDasharray = len; p.style.transition = ms ? `stroke-dashoffset ${ms}ms ease ${i * 250}ms` : 'none'; p.style.strokeDashoffset = o.tangle && stage >= 2 || (o.tangle && !o.plaque && stage >= 1) ? 0 : len; });
+    };
+    reveal(0, 0);
+    return { el: svg, reveal };
+  }
+  function gfxProteins(it) {
+    const sc = neuronScene(it.alt, { plaque: true, tangle: true });
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    return { el: sc.el, final: () => sc.reveal(2, 0), play: async () => { await wait(300); sc.reveal(1, 700); await wait(1400); sc.reveal(2, 1400); } };
+  }
+
+  // six clusters of dots, one colour per cell type: the colours come from the same cell-type entries the explore orbs use
+  function clusterField(it, cells) {
+    const svg = s('svg', { class: 'gfx', viewBox: '0 0 400 300', role: 'img', 'aria-label': it.alt || '' });
+    const centres = [[88, 92], [200, 92], [312, 92], [88, 208], [200, 208], [312, 208]];
+    const rnd = seeded(23);
+    const clusters = cells.slice(0, 6).map((c, i) => {
+      const g = s('g', { class: 'cluster', 'data-cell': c.id });
+      const colour = colourOf(c);
+      const dots = [];
+      for (let k = 0; k < 18; k += 1) { const a = rnd() * Math.PI * 2, rr = 38 * Math.sqrt(rnd()); const dot = s('circle', { cx: centres[i][0] + rr * Math.cos(a), cy: centres[i][1] + rr * Math.sin(a), r: 5.2, fill: colour, 'fill-opacity': 0.92 }); dots.push({ dot, x: centres[i][0] + rr * Math.cos(a), y: centres[i][1] + rr * Math.sin(a) }); g.append(dot); }
+      svg.append(g);
+      return { g, dots, c, cx: centres[i][0], cy: centres[i][1], colour };
+    });
+    return { svg, clusters };
+  }
+  function gfxCells(it) {
+    const { svg, clusters } = clusterField(it, list(data.cellTypes));
+    const setAll = (on, ms) => clusters.forEach((k, i) => { k.g.style.transformBox = 'fill-box'; k.g.style.transformOrigin = 'center'; k.g.style.transition = ms ? `transform 700ms cubic-bezier(.2,.8,.2,1) ${i * 140}ms, opacity 700ms ease ${i * 140}ms` : 'none'; k.g.style.transform = on ? 'none' : 'scale(0.3)'; k.g.style.opacity = on ? 1 : 0; });
+    setAll(false, 0);
+    return { el: svg, play: () => requestAnimationFrame(() => requestAnimationFrame(() => setAll(true, 1))), final: () => setAll(true, 0) };
+  }
+  function gfxSmudge(it) {
+    const { svg, clusters } = clusterField(it, list(data.cellTypes));
+    const grey = css('--muted', '#A8A29A');
+    const defs = s('defs'); const filt = s('filter', { id: 'smudge', x: '-40%', y: '-40%', width: '180%', height: '180%' });
+    const blur = s('feGaussianBlur', { stdDeviation: 0 }); filt.append(blur); defs.append(filt); svg.prepend(defs);
+    const field = s('g', { filter: 'url(#smudge)' });
+    clusters.forEach((k) => field.append(k.g)); svg.append(field);
+    const frame = (m) => {   // m: 0 = six clear clusters, 1 = one grey smudge
+      blur.setAttribute('stdDeviation', (m * 9).toFixed(2));
+      clusters.forEach((k) => {
+        const tx = lerp(0, 200 - k.cx, m), ty = lerp(0, 150 - k.cy, m);
+        k.g.setAttribute('transform', `translate(${tx.toFixed(2)} ${ty.toFixed(2)})`);
+        const col = hexMix(k.colour.length === 7 ? k.colour : '#FBE9CF', grey, m);
+        k.dots.forEach((d) => d.dot.setAttribute('fill', col));
+      });
+    };
+    frame(0);
+    const run = () => {
+      const t0 = performance.now(), T = [900, 1200, 700, 1200];   // wait, blur together, hold, separate again
+      const step = (now) => {
+        let t = now - t0, m = 0;
+        if (t < T[0]) m = 0;
+        else if (t < T[0] + T[1]) m = easeIO((t - T[0]) / T[1]);
+        else if (t < T[0] + T[1] + T[2]) m = 1;
+        else if (t < T[0] + T[1] + T[2] + T[3]) m = 1 - easeIO((t - T[0] - T[1] - T[2]) / T[3]);
+        else { frame(0); return; }
+        frame(m); requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    };
+    return { el: svg, play: run, final: () => frame(0) };
+  }
+
+  function secPivot(def, n) {
+    const items = list(data.insights);
+    const pv = data.pivot || {};
+    const cells = list(data.cellTypes);
+    const sec = h('section', { class: 'sec insights', id: def.id, 'data-id': def.id, 'aria-label': def.name, 'data-tint': def.tint || 'coral', 'data-glow-x': isNum(def.glowX) ? def.glowX : 50, 'data-glow-y': isNum(def.glowY) ? def.glowY : 100 });
+    const thread = s('svg', { class: 'ithread', 'aria-hidden': 'true', focusable: 'false' });
+    const line = s('path', { pathLength: 1000 });
+    thread.append(line);
+    const K = items.map(() => ({ amt: 1, open: false, tween: 0, y: 0 }));   // each knot: how much of its loop is left (1 = loop, 0 = pulled straight)
+    const seen = new Set();
+    let geo = null, drawnY = 0, drawFrame = 0;
+    const screens = [];
+    const gfxOf = [gfxCauses, gfxProteins, gfxCells, gfxSmudge];
+    const knotAnim = [];
+
+    items.forEach((it, i) => {
+      const g = (gfxOf[i] || gfxCells)(it);
+      const knot = it.knot;
+      const kid = `knot-${i}`;
+      const panel = knot ? h('div', { class: 'card kpanel', id: kid, hidden: true, role: 'region', 'aria-label': knot.title || '' }, knotBody(knot, i)) : null;
+      const btn = knot ? h('button', { type: 'button', class: 'knotbtn', 'aria-expanded': 'false', 'aria-controls': kid, 'data-k': 'knot-' + i, onclick: () => toggleKnot(i) }, knot.label) : null;
+      const isLast = i === items.length - 1;
+      const next = pill(pv.nextLabel, () => (isLast ? go(nextId(def)) : goScreen(i + 1)), { 'data-k': 'next-' + i });
+      const el = h('div', { class: 'screen', 'data-i': String(i) },
+        h('div', { class: 'itext' },
+          i === 0 && badge(n, def.name),
+          h('h2', { class: 'sech', tabindex: '-1' }, it.headline),
+          h('p', { class: 'ibody' }, it.body)),
+        h('div', { class: 'gfxwrap' }, knot && h('div', { class: 'knotrow' }, btn), h('div', { class: 'gfxbox' }, g.el), panel),
+        h('div', { class: 'inext' }, next));
+      screens.push({ el, g, panel, btn, it });
+    });
+    sec.append(thread, ...screens.map((x) => x.el));
+    sec._state = () => ({ drawnY, seen: [...seen], geo: geo && { H: geo.H, bottoms: geo.bottoms } });   // read by the checks
+
+    // the panel for each knot: the title, then what the data file says; insight 2 also runs a short drawing of each protein
+    function knotBody(knot, i) {
+      const kids = [h('p', { class: 'label', text: knot.title })];
+      if (knot.body) kids.push(h('p', { class: 'kbody' }, knot.body));
+      if (knot.lines) kids.push(h('ul', { class: 'klines' }, knot.lines.map((ln) => { const c = byId(data.cellTypes, ln.cellType); return h('li', {}, h('span', { class: 'kdot', style: `background:${colourOf(c)}` }), h('strong', { text: label(c) }), h('span', { class: 'kt' }, ln.text)); })));
+      if (knot.steps) {
+        const scenes = knot.steps.map((st) => neuronScene('', { plaque: st.scene === 'plaque', tangle: st.scene === 'tangle' }));
+        const caps = knot.steps.map((st) => h('p', { class: 'kcap' }, st.caption));
+        const stage = h('div', { class: 'kscenes' }, scenes.map((sc) => h('div', { class: 'kscene' }, sc.el)));
+        knotAnim[i] = { scenes, caps, stage };
+        kids.push(stage, h('div', { class: 'kcaps' }, caps));
+      }
+      return kids;
+    }
+    function playKnot(i) {
+      const a = knotAnim[i]; if (!a) return;
+      const sceneEls = [...a.stage.children];
+      const show = (k) => sceneEls.forEach((e, j) => { e.hidden = still() ? false : j !== k; }); const mark = (k) => a.caps.forEach((c, j) => c.classList.toggle('on', still() || j === k));
+      a.scenes.forEach((sc) => sc.reveal(0, 0));
+      if (still()) { a.scenes.forEach((sc) => sc.reveal(2, 0)); show(0); mark(0); return; }
+      show(0); mark(0); a.scenes[0].reveal(1, 800);
+      setTimeout(() => { if (!K[i].open) return; show(1); mark(1); a.scenes[1].reveal(2, 1100); }, 1700);
+    }
+
+    /* ---------- the thread: one line down the left of all four screens, with a loop at each knot ---------- */
+    function layout() {
+      const sr = sec.getBoundingClientRect();
+      const wide = window.innerWidth >= 900;
+      geo = { W: sr.width, H: sr.height, X: wide ? 64 : 12, R: wide ? 22 : 15, bottoms: [], tops: [] };
+      screens.forEach((sc, i) => {
+        const r = sc.el.getBoundingClientRect();
+        geo.tops[i] = r.top - sr.top; geo.bottoms[i] = r.bottom - sr.top;
+        if (sc.btn) { const b = sc.btn.getBoundingClientRect(); K[i].y = b.top + b.height / 2 - sr.top; } else K[i].y = 0;
+      });
+      thread.setAttribute('width', geo.W); thread.setAttribute('height', geo.H); thread.setAttribute('viewBox', `0 0 ${geo.W} ${geo.H}`);
+      paintThread();
+    }
+    function pathD() {
+      const { X, R, H } = geo, pts = [{ x: X, y: 0 }];
+      K.forEach((k, i) => {
+        if (!k.y) return;
+        pts.push({ x: X, y: k.y - 50 });
+        const r = R * k.amt;
+        if (r > 0.6) {
+          pts.push({ x: X, y: k.y });
+          for (let a = 30; a <= 360; a += 30) { const t = a * Math.PI / 180; pts.push({ x: X + r - r * Math.cos(t), y: k.y + r * Math.sin(t) }); }
+        } else pts.push({ x: X, y: k.y });
+        pts.push({ x: X, y: k.y + 50 });
+      });
+      pts.push({ x: X, y: H });
+      return smoothPath(pts, { x: 0, y: 1 });
+    }
+    // where along the line (0 to 1) a given height is reached
+    function fractionAt(y) {
+      const L = line.getTotalLength(), N = 160;
+      for (let i = 0; i <= N; i += 1) { if (line.getPointAtLength(L * i / N).y >= y) return i / N; }
+      return 1;
+    }
+    function paintThread() {
+      if (!geo) return;
+      line.setAttribute('d', pathD());
+      const f = still() ? 1 : Math.min(1, fractionAt(drawnY));
+      line.setAttribute('stroke-dasharray', '1000 1000');
+      line.setAttribute('stroke-dashoffset', String(1000 * (1 - f)));
+    }
+    // draw the thread on, down to the bottom of screen i (immediately in reduced motion)
+    function drawTo(i, ms) {
+      if (!geo) return;
+      const target = geo.bottoms[i] - 8;
+      if (target <= drawnY) return;
+      cancelAnimationFrame(drawFrame);
+      if (still() || !ms) { drawnY = target; paintThread(); return; }
+      const from = drawnY, t0 = performance.now();
+      const step = (now) => { const t = Math.min(1, (now - t0) / ms); drawnY = lerp(from, target, easeIO(t)); paintThread(); if (t < 1) drawFrame = requestAnimationFrame(step); };
+      drawFrame = requestAnimationFrame(step);
+    }
+    function goScreen(i) {
+      drawTo(i, 900);
+      const el = screens[i].el;
+      scrollToY(topOf(el), () => { const hd = el.querySelector('h2'); if (hd) hd.focus({ preventScroll: true }); });
+    }
+
+    /* ---------- the knot: pressing it pulls the loop straight in 400ms and opens a panel; pressing again closes it ---------- */
+    function tweenKnot(i, to) {
+      const k = K[i]; cancelAnimationFrame(k.tween);
+      const from = k.amt, t0 = performance.now();
+      if (still()) { k.amt = to; paintThread(); return; }
+      const step = (now) => { const t = Math.min(1, (now - t0) / 400); k.amt = lerp(from, to, easeIO(t)); paintThread(); if (t < 1) k.tween = requestAnimationFrame(step); };
+      k.tween = requestAnimationFrame(step);
+    }
+    function toggleKnot(i) {
+      const k = K[i], sc = screens[i];
+      k.open = !k.open;
+      sc.btn.setAttribute('aria-expanded', String(k.open));
+      sc.panel.hidden = !k.open;
+      sc.el.classList.toggle('knot-open', k.open);
+      tweenKnot(i, k.open ? 0 : 1);
+      if (k.open) playKnot(i);
+    }
+    sec.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { const i = K.findIndex((k) => k.open); if (i >= 0) { toggleKnot(i); screens[i].btn.focus(); } } });
+
+    /* ---------- each graphic plays once, when its screen is 60% in view ---------- */
+    function seenScreen(i) {
+      if (seen.has(i)) return;
+      seen.add(i);
+      drawTo(i, 1200);
+      if (still()) screens[i].g.final(); else screens[i].g.play();
+    }
+    const inView = (el) => { const r = el.getBoundingClientRect(), vh = window.innerHeight || 800; const vis = Math.min(r.bottom, vh) - Math.max(r.top, 0); return vis >= 0.6 * Math.min(r.height, vh); };
+    const check = () => { if (!sec.isConnected) return; screens.forEach((sc, i) => { if (!seen.has(i) && inView(sc.el)) seenScreen(i); }); };
+    requestAnimationFrame(() => {
+      layout(); drawnY = still() ? geo.H : 0;
+      if (still()) { screens.forEach((sc) => sc.g.final()); paintThread(); }
+      screens.forEach((sc, i) => { sc.el.dataset.seen = ''; });
+      if ('IntersectionObserver' in window) { const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) seenScreen(Number(e.target.dataset.i)); }), { threshold: 0.6 }); screens.forEach((sc) => io.observe(sc.el)); }
+      window.addEventListener('scroll', check, { passive: true }); setTimeout(check, 1200);
+      window.addEventListener('resize', layout);
+      if ('ResizeObserver' in window) new ResizeObserver(() => layout()).observe(sec);
+      if (document.fonts) document.fonts.ready.then(layout);
+      // a screen already filling the view when the page opens counts as seen
+      check();
+    });
+    return sec;
   }
 
   /* 005 · the lab: it opens in the guided flow. Pick a simulation from the tiles; the panel runs its four steps. */
@@ -1486,6 +1821,7 @@
       isText(m.licence) && line(isText(f.licenceLabel) && f.licenceLabel + ' ', lk(m.licence, m.licenceUrl), '.'),
       isText(m.accessed) && line(isText(f.accessedLabel) && f.accessedLabel + ' ', fmtDate(m.accessed), '.'),
       isText(f.privacy) && line(f.privacy),
+      data.poll && isText(data.poll.retakeLabel) && h('p', {}, h('button', { type: 'button', class: 'link', id: 'retake', hidden: !state.poll.submitted, onclick: () => { if (hooks.retake) hooks.retake(); else { store.del('poll'); Object.assign(state.poll, { submitted: null, answers: {}, classCode: '', index: 0, phase: 'ask', codeOpen: false }); location.hash = hashFor('poll'); } } }, data.poll.retakeLabel)),
       m.PLACEHOLDER && isText(f.buildNote) && line(f.buildNote)));
   }
 
@@ -1584,7 +1920,6 @@
     revealIO = new IntersectionObserver((entries) => entries.forEach((e) => {
       if (!e.isIntersecting) return;
       e.target.classList.add('in');
-      if (e.target.id === 'pivot' && hooks.pivotBeats) hooks.pivotBeats();
       revealIO.unobserve(e.target);
     }), { threshold: 0.15 });
     secs.forEach((x) => revealIO.observe(x));
