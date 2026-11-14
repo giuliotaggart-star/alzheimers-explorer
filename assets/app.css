@@ -209,7 +209,7 @@ button.chip:hover, a.chip:hover { color: var(--bg); background: var(--cream); }
 .vplotarea { position: relative; flex: 1; min-height: 0; }
 .dplotwrap { position: absolute; inset: 0; }
 .dplot { display: block; width: 100%; height: 100%; outline-offset: -3px; }
-.dplot .dd { cursor: pointer; }
+.dplot .dd { pointer-events: none; }
 .dplot .dd.pinned { stroke: var(--coral); stroke-width: 3; }
 .dtable { position: absolute; inset: 0; overflow: auto; background: var(--card); padding: 16px; }
 .dtable[hidden] { display: none; }

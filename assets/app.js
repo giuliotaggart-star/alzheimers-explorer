@@ -1697,7 +1697,7 @@
     base.Q.groups.forEach((g, gi) => g.rows.forEach((r) => byDonor.set(r.donor.id, { id: r.donor.id, donor: r.donor, gi, vals: [r.value] })));
     views.slice(1).forEach((V, k) => V.Q.groups.forEach((g) => g.rows.forEach((r) => { const e = byDonor.get(r.donor.id); if (e) e.vals[k + 1] = r.value; })));
     const D = [...byDonor.values()];
-    D.forEach((d, i) => { d.jit = ((i * 0.61803398875) % 1); d.el = s('circle', { cx: 0, cy: 0, r: 6, fill: cellCol, 'data-id': d.id, class: 'dd' }); d.shown = false; dotsG.append(d.el); });
+    D.forEach((d, i) => { d.jit = ((i * 0.61803398875) % 1); d.el = s('circle', { cx: 0, cy: 0, r: 5, fill: cellCol, 'fill-opacity': 0.85, 'data-id': d.id, class: 'dd' }); d.shown = false; dotsG.append(d.el); });
     const order = D.slice().sort((a, b) => a.gi - b.gi || a.vals[0] - b.vals[0]);
     let W = 0, H = 0, vi = 0, focusId = null, tint = null, medShown = false;
     const pins = new Set(list(labGet(id).pins));
@@ -1716,6 +1716,7 @@
       e.style.opacity = d.shown && isNum(v) ? 1 : 0;
       e.setAttribute('fill', tint ? tint.get(d.id) || cellCol : cellCol);
       e.classList.toggle('pinned', pins.has(d.id));
+      e.setAttribute('r', window.innerWidth < 480 ? 3.5 : 5);
     };
     const ringPlace = (animate) => { const d = D.find((x) => x.id === focusId); if (!d || !d.shown) { fring.style.opacity = 0; return; } fring.style.transition = animate && !still() ? 'transform 200ms ease' : 'none'; fring.style.transform = `translate(${Xd(d)}px, ${Yv(d.vals[vi], vi)}px)`; fring.style.opacity = 1; };
     function drawFrame() {
@@ -1748,11 +1749,17 @@
     function setPinned(idv, on) { if (on) pins.add(idv); else pins.delete(idv); const d = D.find((x) => x.id === idv); if (d) d.el.classList.toggle('pinned', pins.has(idv)); if (hooks2.pins) hooks2.pins([...pins]); }
     function togglePin(idv) { setPinned(idv, !pins.has(idv)); }
     const focusDonor = (idv) => { focusId = idv; ringPlace(true); if (hooks2.hover) hooks2.hover((D.find((x) => x.id === idv) || {}).donor || null); };
-    D.forEach((d) => {
-      d.el.addEventListener('pointerenter', () => { if (hooks2.hover) hooks2.hover(d.donor); });
-      d.el.addEventListener('pointerleave', () => { if (hooks2.hover) hooks2.hover(focusId ? (D.find((x) => x.id === focusId) || {}).donor || null : null); });
-      d.el.addEventListener('click', () => { focusDonor(d.id); togglePin(d.id); });
-    });
+    // Selection is by the nearest dot, not by hitting a small circle: any point within 22px (a 44px target) of a dot picks the closest one.
+    const nearest = (ev) => {
+      const r = svg.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
+      let best = null, bd = 22 * 22;
+      D.forEach((d) => { if (!d.shown || !isNum(d.vals[vi])) return; const dx = Xd(d) - x, dy = Yv(d.vals[vi], vi) - y, k = dx * dx + dy * dy; if (k <= bd) { bd = k; best = d; } });
+      return best;
+    };
+    const backToFocus = () => { if (hooks2.hover) hooks2.hover(focusId ? (D.find((x) => x.id === focusId) || {}).donor || null : null); };
+    svg.addEventListener('pointermove', (ev) => { const d = nearest(ev); svg.style.cursor = d ? 'pointer' : ''; if (d) { if (hooks2.hover) hooks2.hover(d.donor); } else backToFocus(); });
+    svg.addEventListener('pointerleave', backToFocus);
+    svg.addEventListener('click', (ev) => { const d = nearest(ev); if (d) { focusDonor(d.id); togglePin(d.id); } });
     svg.addEventListener('keydown', (ev) => {
       const shown = order.filter((d) => d.shown);
       if (!shown.length) return;
