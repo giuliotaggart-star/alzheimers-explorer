@@ -1687,9 +1687,9 @@
     const root = h('div', { class: 'dplotwrap' });
     const svg = s('svg', { class: 'dplot', role: 'group', tabindex: '0', 'aria-label': questionText(base.Q) });
     const defs = s('defs');
-    const frame = s('g'), outlines = s('g', { class: 'outlines' }), meds = s('g'), dotsG = s('g'), arrows = s('g');
+    const frame = s('g'), outlines = s('g', { class: 'outlines' }), meds = s('g'), dotsG = s('g');
     const fring = s('circle', { r: 9, fill: 'none', stroke: cream, 'stroke-width': 2, opacity: 0, class: 'fring' });
-    svg.append(defs, frame, outlines, meds, dotsG, arrows, fring);
+    svg.append(defs, frame, outlines, meds, dotsG, fring);
     const tableBox = h('div', { class: 'dtable', hidden: true });
     root.append(svg, tableBox);
     // donors: one entry each, in group order then by value
@@ -1699,7 +1699,7 @@
     const D = [...byDonor.values()];
     D.forEach((d, i) => { d.jit = ((i * 0.61803398875) % 1); d.el = s('circle', { cx: 0, cy: 0, r: 6, fill: cellCol, 'data-id': d.id, class: 'dd' }); d.shown = false; dotsG.append(d.el); });
     const order = D.slice().sort((a, b) => a.gi - b.gi || a.vals[0] - b.vals[0]);
-    let W = 0, H = 0, vi = 0, focusId = null, tint = null, medShown = false, hypDir = null, obsShown = false;
+    let W = 0, H = 0, vi = 0, focusId = null, tint = null, medShown = false;
     const pins = new Set(list(labGet(id).pins));
     const hooks2 = { hover: null, pins: null };
     const M = { l: 54, r: 12, t: 18, b: 56 };
@@ -1738,28 +1738,10 @@
       });
       outlines.style.opacity = D.some((d) => d.shown) ? 0 : 1;
     }
-    function arrowPath(x1, y1, x2, y2) { const a = Math.atan2(y2 - y1, x2 - x1), hd = 9; const p = (k) => `${(x2 - hd * Math.cos(a + k)).toFixed(1)} ${(y2 - hd * Math.sin(a + k)).toFixed(1)}`; return `M${x1.toFixed(1)} ${y1.toFixed(1)} L${x2.toFixed(1)} ${y2.toFixed(1)} M${p(0.5)} L${x2.toFixed(1)} ${y2.toFixed(1)} L${p(-0.5)}`; }
-    const hypEl = s('path', { fill: 'none', stroke: cream, 'stroke-width': 2.5, 'stroke-dasharray': '7 6', 'stroke-linecap': 'round', opacity: 0 });
-    const obsEl = s('path', { fill: 'none', stroke: cream, 'stroke-width': 2.5, 'stroke-linecap': 'round', opacity: 0 });
-    arrows.append(hypEl, obsEl);
-    const drawArrows = () => {
-      const x1 = M.l + band() * 0.5, x2 = M.l + (groups.length - 0.5) * band(), mid = (M.t + H - M.b) / 2, span = (H - M.t - M.b) * 0.26;
-      if (hypDir) { const y1 = hypDir === 'up' ? mid + span : hypDir === 'down' ? mid - span : mid, y2 = hypDir === 'up' ? mid - span : hypDir === 'down' ? mid + span : mid; hypEl.setAttribute('d', arrowPath(x1, y1, x2, y2)); }
-      const A = views[vi].Q.groups.find((g) => g.name === base.first.name), B = views[vi].Q.groups.find((g) => g.name === base.last.name);
-      if (A && B && A.n && B.n) obsEl.setAttribute('d', arrowPath(x1 + 14, Yv(A.median, vi) - 12, x2 + 14, Yv(B.median, vi) - 12));
-    };
-    const clipIn = (el, show, ms) => {   // an arrow draws across the plot from the first column to the last
-      if (!show) { el.style.opacity = 0; return; }
-      const len = el.getTotalLength ? el.getTotalLength() : 300;
-      el.style.opacity = 1;
-      if (still()) { el.style.clipPath = 'none'; return; }
-      tween(ms || 900, (t) => { el.style.clipPath = `inset(-10px ${(100 - t * 100).toFixed(1)}% -10px -10px)`; }, () => { el.style.clipPath = 'none'; });
-      void len;
-    };
     function layout(animate) {
       const r = root.getBoundingClientRect(); W = Math.max(240, Math.round(r.width)); H = Math.max(200, Math.round(r.height));
       svg.setAttribute('width', W); svg.setAttribute('height', H); svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-      drawFrame(); D.forEach((d) => place(d, animate)); drawArrows(); ringPlace(false);
+      drawFrame(); D.forEach((d) => place(d, animate)); ringPlace(false);
     }
     const ro = 'ResizeObserver' in window ? new ResizeObserver(() => { if (root.isConnected && root.clientWidth > 0) layout(false); }) : null;
     if (ro) ro.observe(root);
@@ -1801,14 +1783,29 @@
       settle() { D.forEach((d) => { d.shown = true; }); medShown = true; outlines.style.opacity = 0; layout(false); meds.querySelectorAll('.med').forEach((m) => { m.style.opacity = 1; }); },
       empty() { D.forEach((d) => { d.shown = false; }); medShown = false; layout(false); outlines.style.opacity = 1; },
       // the same circles travel to their positions in another measure
-      setView(i, animate) { vi = i; drawFrame(); D.forEach((d) => place(d, animate !== false)); drawArrows(); ringPlace(true); meds.querySelectorAll('.med').forEach((m) => { m.style.opacity = medShown ? 1 : 0; }); },
+      setView(i, animate) { vi = i; drawFrame(); D.forEach((d) => place(d, animate !== false)); ringPlace(true); meds.querySelectorAll('.med').forEach((m) => { m.style.opacity = medShown ? 1 : 0; }); },
       colourBy(map) { tint = map; D.forEach((d) => place(d, true)); },
-      hypothesis(dir, animate) { hypDir = dir; drawArrows(); if (!dir) { hypEl.style.opacity = 0; return; } if (animate === false) { hypEl.style.opacity = 1; hypEl.style.clipPath = 'none'; } else clipIn(hypEl, true, 900); },
-      hideHypothesis() { hypEl.style.opacity = 0; },
-      observed(show) { obsShown = show; drawArrows(); clipIn(obsEl, show, 900); },
       table(on) { tableBox.hidden = !on; svg.style.visibility = on ? 'hidden' : 'visible'; if (on) { tableBox.replaceChildren(statsTable(views[vi].Q)); } },
       cellColour: cellCol, stats: (i) => views[i || 0],
     };
+  }
+
+  /* ---------- the indicator: what you predicted and what was observed, two small glyph boxes above the plot (never arrows over the data) ---------- */
+  function arrowGlyph(dir) {
+    const sv = s('svg', { viewBox: '0 0 28 28', width: 28, height: 28, 'aria-hidden': 'true' });
+    if (!dir) return sv;
+    const [x1, y1, x2, y2] = dir === 'up' ? [6, 21, 22, 7] : dir === 'down' ? [6, 7, 22, 21] : [5, 14, 23, 14];
+    const a = Math.atan2(y2 - y1, x2 - x1), hd = 7, p = (k) => `${(x2 - hd * Math.cos(a + k)).toFixed(1)} ${(y2 - hd * Math.sin(a + k)).toFixed(1)}`;
+    sv.append(s('path', { d: `M${x1} ${y1} L${x2} ${y2} M${p(0.55)} L${x2} ${y2} L${p(-0.55)}`, fill: 'none', stroke: 'currentColor', 'stroke-width': 2.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+    return sv;
+  }
+  function arrowIndicator() {
+    const ui = LUI().arrows || {}, words = LUI().hypothesis || {};
+    const box = (labelText) => { const g = h('span', { class: 'abglyph' }); const el = h('div', { class: 'abox' }, monoLabel(labelText, 'p'), g); return { el, g }; };
+    const a = box(ui.predicted), b = box(ui.observed);
+    const el = h('div', { class: 'arrowind' }, a.el, b.el);
+    const put = (slot, dir) => { slot.g.replaceChildren(arrowGlyph(dir)); slot.el.classList.toggle('filled', !!dir); slot.el.setAttribute('aria-label', dir ? `${slot.el.firstChild.textContent}: ${dir === 'same' ? words.same : words[dir]}` : ''); };
+    return { el, set(pred, obs) { put(a, pred || null); put(b, obs || null); el.classList.toggle('match', !!pred && !!obs && pred === obs); } };
   }
 
   /* ---------- the picker and the stage ---------- */
@@ -1854,7 +1851,8 @@
     plot.onPins((p) => { st.pins = p; labSave(id); });
     const tableBtn = h('button', { type: 'button', class: 'link vtable', 'aria-pressed': 'false', 'data-k': 'table', onclick: () => { const on = tableBtn.getAttribute('aria-pressed') !== 'true'; tableBtn.setAttribute('aria-pressed', String(on)); plot.table(on); } }, LUI().common.showTable);
     const plotArea = h('div', { class: 'vplotarea' }, plot.el, tableBtn);
-    const plotPanel = h('div', { class: 'vplot' }, plotArea, dcard.el);
+    const ind = arrowIndicator(); ind.set(null, null);
+    const plotPanel = h('div', { class: 'vplot' }, ind.el, plotArea, dcard.el);
     const cases = list(data.caseStudies);
     // the slim bar: three numbered investigations on the left, the five steps as a progress rule on the right
     const invSeg = h('div', { class: 'stinv', role: 'group', 'aria-label': LABK().heading || '' }, cases.map((c, i) => h('button', { type: 'button', class: 'sgmb', 'aria-pressed': String(c.id === id), 'data-k': 'seg-' + c.id, onclick: () => { if (c.id !== id) labOpen(c.id, { quiet: true }); } }, dm(pad2(i + 1)))));
@@ -1870,7 +1868,7 @@
       h('div', { class: 'stbar' }, invSeg, h('div', { class: 'strules' }, ruleBtns)),
       h('div', { class: 'stbody' }, vis, read));
     const ctx = {
-      cs, id, st, S, plot, dcard, strip, plotPanel, plotArea, stage, vis, read, rbody, cache: {},
+      cs, id, st, S, plot, dcard, strip, ind, plotPanel, plotArea, stage, vis, read, rbody, cache: {},
       vars: (hyp, S2) => labVars(cs, S2 || S, hyp === undefined ? st.hyp : hyp),
       save: () => labSave(id),
       goStep(k) { if (k < 0 || k > st.max || k >= names.length) return; st.step = k; ctx.save(); ctx.render(); },
@@ -2027,9 +2025,9 @@
     const seg = segmented({
       name: 'hyp', aria: cs.aims.question, value: st.hyp, locked: st.locked,
       options: [{ id: 'up', label: ui.aims.up }, { id: 'same', label: ui.aims.same }, { id: 'down', label: ui.aims.down }],
-      onChange: (k) => { st.hyp = k; ctx.save(); warn.hidden = true; refresh(); ctx.plot.hypothesis(k === 'same' ? 'same' : k, true); },
+      onChange: (k) => { st.hyp = k; ctx.save(); warn.hidden = true; refresh(); ctx.ind.set(k, null); },
     });
-    const after = () => { refresh(); if (st.hyp) ctx.plot.hypothesis(st.hyp, false); };
+    const after = () => { refresh(); ctx.ind.set(st.hyp, null); };
     return {
       vis: ctx.plotPanel, after,
       read: [
@@ -2197,15 +2195,15 @@
     const expl = h('div', { class: 'rblock reveal expl', hidden: true });
     const buildExpl = () => { const v2 = ctx.vars(null, S2); expl.replaceChildren(monoLabel(L.exploratoryLabel, 'p'), h('p', {}, fillNodes(cs.results.exploratory, v2)), h('p', {}, fillNodes(cs.results.exploratoryShows, v2))); expl.hidden = false; expl.classList.add('in'); };
     function showSecond(animate) {
-      plot.hideHypothesis(); plot.setView(1, animate); strip.update(S2, animate); plot.observed(true); buildExpl(); caption.hidden = true;   // the caption describes the first gene; the exploratory text takes over
+      ctx.ind.set(null, S2.trendKey); plot.setView(1, animate); strip.update(S2, animate); buildExpl(); caption.hidden = true;   // the caption describes the first gene; the exploratory text takes over
       if (ctx.pillEl) ctx.pillEl.textContent = ui.pills.discuss;
     }
     const after = () => {
-      if (st.hyp) plot.hypothesis(st.hyp, false);
-      const finish = () => { plot.observed(true); verdict.classList.add('in'); st.revealed = true; st.verdict = key; ctx.save(); };
+      ctx.ind.set(st.hyp, null);
+      const finish = () => { ctx.ind.set(st.hyp, S.trendKey); verdict.classList.add('in'); st.revealed = true; st.verdict = key; ctx.save(); };
       if (st.revealed || still()) {
         plot.settle(); strip.update(st.second && S2 ? S2 : S, false); finish();
-        if (st.second && S2) { plot.setView(1, false); plot.hideHypothesis(); buildExpl(); }
+        if (st.second && S2) { plot.setView(1, false); ctx.ind.set(null, S2.trendKey); buildExpl(); }
       } else {
         strip.reset(); plot.reveal(() => { strip.update(S, true); setTimeout(finish, 1800); });
       }
@@ -2232,8 +2230,8 @@
     const { cs, st, plot, strip } = ctx, ui = LUI(), L = LABK(), D = cs.discussion;
     const S = ctx.S, vars = ctx.vars(st.hyp, S);
     const cases = list(data.caseStudies), at = cases.findIndex((c) => c.id === cs.id), isLast = at === cases.length - 1;
-    // the finished plot stays, with pins and both arrows
-    const after = () => { plot.settle(); plot.setView(0, false); if (st.hyp) plot.hypothesis(st.hyp, false); plot.observed(true); strip.update(S, false); };
+    // the finished plot stays, with its pins; the indicator above it holds both glyphs
+    const after = () => { plot.settle(); plot.setView(0, false); ctx.ind.set(st.hyp, S.trendKey); strip.update(S, false); };
     ctx.wantStrip = true;
     // your conclusion: the claim, with each blank an inline Segmented choice and one line of feedback
     const feeds = {};
