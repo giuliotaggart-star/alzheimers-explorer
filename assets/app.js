@@ -1875,6 +1875,7 @@
         invSeg.querySelectorAll('.sgmb').forEach((b, k) => b.setAttribute('aria-pressed', String(cases[k].id === id)));
         bead.style.top = `${((i + 0.5) / names.length) * 100}%`;
         rhead.replaceChildren(dm(pad2(i + 1), 'rnum'), h('span', { class: 'rstep', text: names[i] }));
+        (ctx.cache.pipeTimers || []).forEach(clearTimeout); ctx.cache.pipeTimers = [];
         ctx.wantStrip = false;
         const r = (LABSTEP[i] || labStub)(ctx, i);
         vis.replaceChildren(r.vis);
@@ -2028,6 +2029,105 @@
         label: ui.pills.lock, dim: !st.hyp && !st.locked,
         onclick: () => { if (!st.hyp) { warn.hidden = false; return; } st.locked = true; ctx.next(); },
       },
+    };
+  };
+
+  /* ---------- step 03: who was studied, what was measured, how it is compared. A pipeline builds as the student reads. ---------- */
+  function methodsPipeline(ctx) {
+    const { cs } = ctx, S = ctx.S, ui = LUI().methods;
+    const cream = css('--cream', '#FBE9CF'), muted = css('--muted', '#A8A29A');
+    const cell = S.cell, col = colourOf(cell);
+    const svg = s('svg', { class: 'vdiagram', viewBox: '-10 0 830 340', preserveAspectRatio: 'xMidYMid meet', role: 'img', 'aria-label': (ui.pipeline || []).join(', ') });
+    const grid = s('g');
+    for (let x = 40; x < 800; x += 40) grid.append(s('line', { x1: x, y1: 0, x2: x, y2: 340, stroke: cream, 'stroke-opacity': 0.05 }));
+    for (let y = 40; y < 340; y += 40) grid.append(s('line', { x1: 0, y1: y, x2: 800, y2: y, stroke: cream, 'stroke-opacity': 0.05 }));
+    svg.append(grid);
+    const mono = css('--mono', 'monospace');
+    const parts = [0, 1, 2, 3].map((i) => { const g = s('g', { class: 'pipepart' }); g.style.opacity = 0; svg.append(g); return g; });
+    const label = (g, x, text) => g.append(s('text', { x, y: 318, 'text-anchor': 'middle', fill: cream, 'font-size': 11, 'letter-spacing': 1.6, 'font-family': mono }, String(text).toUpperCase()));
+    const chevron = (x) => s('path', { d: `M${x - 6} 150 L${x + 6} 160 L${x - 6} 170`, fill: 'none', stroke: cream, 'stroke-opacity': 0.5, 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+    // 1 DONORS: one small figure per donor, counted into their groups
+    const g0 = parts[0]; let y = 24;
+    S.Q.groups.forEach((gr) => {
+      g0.append(s('text', { x: 14, y, fill: muted, 'font-size': 10, 'letter-spacing': 1.2, 'font-family': mono }, `${gr.name} · ${gr.n}`.toUpperCase()));
+      y += 8;
+      const per = 17;
+      for (let k = 0; k < gr.n; k += 1) {
+        const x = 16 + (k % per) * 10, yy = y + Math.floor(k / per) * 14;
+        g0.append(s('circle', { cx: x, cy: yy + 3, r: 2.6, fill: cream, 'fill-opacity': 0.8 }), s('rect', { x: x - 2.6, y: yy + 6.4, width: 5.2, height: 5, rx: 2, fill: cream, 'fill-opacity': 0.8 }));
+      }
+      y += Math.ceil(gr.n / per) * 14 + 14;
+    });
+    label(g0, 100, ui.pipeline[0]);
+    // 2 TISSUE: one small block
+    const g1 = parts[1];
+    g1.append(chevron(200), s('rect', { x: 262, y: 118, width: 76, height: 58, rx: 8, fill: cream, 'fill-opacity': 0.1, stroke: cream, 'stroke-opacity': 0.8, 'stroke-width': 2 }));
+    label(g1, 300, ui.pipeline[1]);
+    // 3 NUCLEI: the block becomes many dots; this case's cell type picked out in colour
+    const g2 = parts[2]; g2.append(chevron(400));
+    const rnd = seeded(9), nuc = [];
+    for (let r = 0; r < 7; r += 1) for (let c = 0; c < 8; c += 1) {
+      const hit = rnd() < 0.2;
+      const dot = s('circle', { cx: 0, cy: 0, r: hit ? 6 : 4.5, fill: hit ? col : cream, 'fill-opacity': hit ? 1 : 0.4, class: hit ? 'hit' : '' });
+      dot.dataset.tx = String(444 + c * 16); dot.dataset.ty = String(92 + r * 16);
+      nuc.push(dot); g2.append(dot);
+    }
+    label(g2, 500, ui.pipeline[2]);
+    // 4 ONE VALUE PER DONOR: the coloured dots collapse to one dot that lands in the empty plot
+    const g3 = parts[3]; g3.append(chevron(600));
+    g3.append(s('line', { x1: 626, y1: 70, x2: 626, y2: 250, stroke: cream, 'stroke-opacity': 0.6, 'stroke-width': 2 }), s('line', { x1: 626, y1: 250, x2: 786, y2: 250, stroke: cream, 'stroke-opacity': 0.6, 'stroke-width': 2 }));
+    for (let k = 0; k < 4; k += 1) g3.append(s('rect', { x: 636 + k * 37, y: 76, width: 28, height: 170, rx: 3, fill: 'none', stroke: cream, 'stroke-opacity': 0.25, 'stroke-width': 1.5, 'stroke-dasharray': '1 5', 'stroke-linecap': 'round' }));
+    const one = s('circle', { cx: 0, cy: 0, r: 7, fill: col }); one.style.opacity = 0; g3.append(one);
+    label(g3, 706, ui.pipeline[3]);
+    const hits = nuc.filter((d) => d.classList.contains('hit'));
+    const put = (el, x, y2, k, ms, delay, o) => { el.style.transition = still() ? 'none' : `transform ${ms}ms ease-in-out ${delay || 0}ms, opacity 300ms ease ${delay || 0}ms`; el.style.transform = `translate(${x}px, ${y2}px) scale(${k})`; el.style.opacity = o == null ? 1 : o; };
+    nuc.forEach((d) => put(d, 300, 147, 0.3, 0, 0, 0));
+    put(one, 500, 150, 0.3, 0, 0, 0);
+    const api = {
+      el: svg,
+      show(i, animate) {
+        const g = parts[i]; g.style.transition = animate && !still() ? 'opacity 600ms ease' : 'none'; g.style.opacity = 1;
+        if (i === 2) nuc.forEach((d, k) => put(d, +d.dataset.tx, +d.dataset.ty, 1, animate ? 700 : 0, animate ? k * 8 : 0, d.classList.contains('hit') ? 1 : 1));
+        if (i === 3) {
+          const go = () => {
+            hits.forEach((d, k) => { d.style.transition = still() ? 'none' : `transform 700ms ease-in-out ${k * 40}ms, opacity 300ms ease ${700 + k * 40}ms`; d.style.transform = 'translate(700px, 150px) scale(0.6)'; });
+            put(one, 700, 150, 0.3, 0, 0, 0);
+            setTimeout(() => { hits.forEach((d) => { d.style.opacity = 0; }); put(one, 700, 150, 1, 0, 0, 1); setTimeout(() => put(one, 674, 218, 1, 700, 0, 1), 60); }, animate && !still() ? 1100 : 0);
+          };
+          if (animate && !still()) setTimeout(go, 900); else { hits.forEach((d) => { d.style.transition = 'none'; d.style.opacity = 0; }); put(one, 674, 218, 1, 0, 0, 1); }
+        }
+      },
+      showAll() { [0, 1, 2, 3].forEach((i) => api.show(i, false)); },
+    };
+    return api;
+  }
+  LABSTEP[2] = function labStep3(ctx) {
+    const { cs, st } = ctx, ui = LUI(), vars = ctx.vars();
+    if (!ctx.cache.pipe) ctx.cache.pipe = methodsPipeline(ctx);
+    const M = cs.methods, ck = M.check;
+    const keys = ['participants', 'tissue', 'measure', 'analysis'];
+    const blocks = keys.map((k) => { const b = labBlock(ui.methods[k], h('p', {}, glossNodes(M[k], vars))); b.classList.add('reveal'); return b; });
+    const feedback = h('p', { class: 'mfeed', 'aria-live': 'polite' });
+    const showFeed = () => { const ok = st.methodsPick === ck.correct; feedback.textContent = st.methodsPick ? (ok ? ck.right : ck.wrong) : ''; feedback.classList.toggle('good', ok); };
+    const seg = segmented({
+      name: 'meth', aria: ck.question, value: st.methodsPick, options: list(ck.options).map((o) => ({ id: o, label: o })),
+      onChange: (id) => { st.methodsPick = id; if (id === ck.correct) st.methodsOk = true; ctx.save(); showFeed(); if (ctx.pillEl) ctx.pillEl.classList.toggle('dim', !st.methodsOk); },
+    });
+    const checkBlock = h('div', { class: 'rblock reveal' }, h('p', { class: 'mq' }, ck.question), seg.el, feedback);
+    const all = !!st.methodsSeen || still();
+    if (all) { blocks.concat([checkBlock]).forEach((b) => b.classList.add('in')); ctx.cache.pipe.showAll(); }
+    const after = () => {
+      showFeed();
+      if (all) return;
+      const T = [0, 1700, 3400, 5200];
+      const tms = blocks.map((b, i) => setTimeout(() => { b.classList.add('in'); ctx.cache.pipe.show(i, true); }, T[i]));
+      tms.push(setTimeout(() => { checkBlock.classList.add('in'); st.methodsSeen = true; ctx.save(); }, T[3] + 2200));
+      ctx.cache.pipeTimers = tms;
+    };
+    return {
+      vis: ctx.cache.pipe.el, after,
+      read: [blocks, checkBlock],
+      pill: { label: ui.pills.run, dim: !st.methodsOk, onclick: () => { if (!st.methodsOk) { checkBlock.scrollIntoView({ block: 'nearest' }); const b = seg.el.querySelector('button'); if (b) b.focus(); return; } ctx.next(); } },
     };
   };
 

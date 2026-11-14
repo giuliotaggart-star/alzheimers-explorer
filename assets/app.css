@@ -251,12 +251,17 @@ button.chip:hover, a.chip:hover { color: var(--bg); background: var(--cream); }
 .vplot[data-mode="empty"] .dcard { display: none; }
 .lockwarn { font-family: var(--mono); font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--cream); border-left: 3px solid var(--cream); padding-left: 10px; }
 .hypline { color: var(--cream); }
+.rblock.reveal { opacity: 0; transform: translateY(6px); transition: opacity 500ms ease, transform 500ms ease; }
+.rblock.reveal.in { opacity: 1; transform: none; }
+.mq { color: var(--cream); font-weight: 600; }
+.mfeed { min-height: 1.6em; color: var(--muted); }
+.mfeed.good { color: var(--cream); }
 svg.vdiagram { width: 100%; height: 100%; display: block; }
 .rblock { display: flex; flex-direction: column; gap: 6px; }
 .rblock .label { color: var(--muted); }
 .gl { color: inherit; text-decoration: underline dotted; text-underline-offset: 0.25em; text-decoration-thickness: 2px; cursor: help; }
 .gldef { color: var(--muted); font-size: 1rem; }
-@media (prefers-reduced-motion: reduce) { .dm.lit { animation: none; } .sthread .bead, .rd, .evs { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .dm.lit { animation: none; } .rblock.reveal { transition: none; opacity: 1; transform: none; } .sthread .bead, .rd, .evs { transition: none; } }
 
 /* ---------- dotted ring (decoration) ---------- */
 
