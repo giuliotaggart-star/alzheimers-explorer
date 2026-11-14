@@ -477,16 +477,18 @@
   const link = (text, onclick, attrs) => (isText(text) ? h('button', Object.assign({ type: 'button', class: 'link', onclick }, attrs || {}), text) : null);
   const chip = (text, attrs, icon) => (isText(text) ? h(attrs && attrs.onclick ? 'button' : 'span', Object.assign({ class: 'chip' }, attrs && attrs.onclick ? { type: 'button' } : {}, attrs || {}), icon || null, text) : null);
   // stat card: a mono label top-left, one big number bottom-left
+  // A headline figure sits on the page or inside the one panel as plain text; it is never a card of its own.
   function statCard(tint, labelText, value, unit, note, goTo) {
-    return h('div', { class: 'glow stat', style: `--tint:${tint}` },
+    return h('div', { class: 'stat' },
       monoLabel(labelText, 'p'),
-      h('div', { class: 'foot' },
-        h('div', {}, h('p', { class: 'num' }, value, isText(unit) && h('small', { text: unit })), note ? h('p', { class: 'note' }, note) : null),
-        goTo ? h('a', { class: 'go', href: goTo.href, 'aria-label': goTo.label }, h('span', { 'aria-hidden': 'true', text: '→' })) : null));
+      h('p', { class: 'num' }, value, isText(unit) && h('small', { text: unit })),
+      note ? h('p', { class: 'note' }, note) : null,
+      goTo ? h('a', { class: 'link', href: goTo.href, 'aria-label': goTo.label }, goTo.label, arrow('→')) : null);
   }
-  const panel = (tint, cls, kids) => h('div', { class: 'panel' + (cls ? ' ' + cls : ''), style: tint ? `--tint:${tint}` : null }, kids);
-  // tile row: alternating glow down and glow up
-  const tileClass = (i) => 'tile glow' + (i % 2 ? ' glow--up' : '');
+  // the one card style; the colour argument is kept for the callers but no longer used (colour lives in the page background)
+  const panel = (tint, cls, kids) => h('div', { class: 'card' + (cls ? ' ' + cls : '') }, kids);
+  // a choice card: the same card, equal in size to its neighbours; selection is a 2px cream border
+  const tileClass = () => 'card tile pick';
   // orbs: a radio group with arrow-key movement. Shows four, and a More chip for the rest.
   function orbGroup(items, current, onpick, groupLabel, showAll, onMore) {
     const shown = showAll || items.length <= 4 || items.findIndex((x) => x.id === current) >= 4 ? items : items.slice(0, 4);
@@ -1067,7 +1069,7 @@
           P.index > 0 ? link(poll.backLabel, () => { P.index -= 1; paint('c-true'); }) : h('span'),
           pill(P.index === items.length - 1 && answered() === items.length ? poll.submitLabel : poll.nextLabel, advance, { disabled: !mine, 'data-k': 'next' }))]);
     };
-    const codePanel = () => h('form', { class: 'panel pollpanel', style: `--tint:${tint}`, novalidate: true, onsubmit: (ev) => {
+    const codePanel = () => h('form', { class: 'card pollpanel', novalidate: true, onsubmit: (ev) => {
       ev.preventDefault();
       const score = items.filter((i) => P.answers[i.id] === i.correct).length;
       P.submitted = { at: new Date().toISOString(), classCode: P.classCode.trim().slice(0, 24), answers: Object.assign({}, P.answers), score };
@@ -1172,7 +1174,7 @@
         h('div', { class: 'beats' }, item && h('blockquote', { class: 'pq' }, `“${item.statement}”`), item && verdict, item && yours, paras(pv.body), para(pv.handoff)),
         ringsEl),
       dec.length > 0 && h('div', { class: 'stack', style: 'display:flex;flex-direction:column;gap:16px;margin-top:40px' }, monoLabel(pv.decodersHeading, 'p'),
-        h('ul', { class: 'tiles' }, dec.map((d, i) => h('li', { class: tileClass(i), style: `--tint:${tints[i % 3]}` }, h('p', { class: 't', text: d.title || '' }), para(d.body, 's')))))];
+        h('ul', { class: 'decoders' }, dec.map((d) => h('li', {}, h('p', { class: 't', text: d.title || '' }), para(d.body, 's')))))];
     return sectionEl(def, 'pivot', [badge(n, def.name), h('h2', { class: 'sech' }, fillNodes(pv.heading))], visual, nextPill(def, pv.cta));
   }
 
@@ -1192,11 +1194,10 @@
       const shown = state.showAllCases || cases.length <= 4 || cases.indexOf(currentCase()) >= 4 ? cases : cases.slice(0, 4);
       return h('div', { style: 'display:flex;flex-direction:column;gap:14px' },
         monoLabel(lab.chooseLabel, 'p'),
-        h('div', { class: 'tiles four', role: 'group', 'aria-label': lab.chooseLabel || null }, shown.map((c, i) => {
+        h('div', { class: 'tiles', role: 'group', 'aria-label': lab.chooseLabel || null }, shown.map((c, i) => {
           const v = list(c.views)[0] || {};
           const cell = cellOf(v.cellType);
           return h('button', { type: 'button', class: tileClass(i), style: `--tint:${colourOf(cell)}`, 'aria-pressed': c.id === state.caseId ? 'true' : 'false', 'data-k': 'case-' + c.id, onclick: () => open(c) },
-            h('span', { class: 'tn', 'aria-hidden': 'true', text: String(cases.indexOf(c) + 1) }),
             monoLabel(label(cell)), h('span', { class: 't', text: titleOf(c) }));
         })),
         shown.length < cases.length && h('div', {}, chip(lab.moreLabel || ui('more'), { onclick: () => { state.showAllCases = true; paint('case-' + cases[4].id); }, 'aria-expanded': 'false' })));
@@ -1329,7 +1330,7 @@
       data.prize && panel(css('--coral', '#F28B74'), 'prizepanel', [isText(prize.badge) && h('div', {}, chip(fill(prize.badge))), h('p', { class: 'lead' }, fillNodes(prize.heading)), body]),
       pages.length > 0 && h('div', { style: 'display:flex;flex-direction:column;gap:14px;margin-top:40px' }, monoLabel(f.tilesLabel, 'p'),
         h('ul', { class: 'tiles' }, pages.map((p, i) => h('li', { style: 'display:flex' }, h('a', { class: tileClass(i), style: `--tint:${tints[i % 3]};width:100%`, href: '#' + p },
-          monoLabel((data.nav || {})[p] || p), isText(lines[p]) && h('span', { class: 's' }, fillNodes(lines[p])))))))];
+          h('span', { class: 't', text: (data.nav || {})[p] || p }), isText(lines[p]) && h('span', { class: 's' }, fillNodes(lines[p])))))))];
     return sectionEl(def, 'further', [badge(n, def.name), h('h2', { class: 'sech' }, fillNodes(f.heading))], visual, data.prize ? pillLink(prize.cta, '#prize') : null);
   }
 
@@ -1436,7 +1437,7 @@
       pageHead(t.heading || (data.nav || {}).teachers, t.intro),
       list(t.value).length > 0 && psec(h2(t.valueHeading), h('ul', { class: 'ticks' }, list(t.value).map((x) => h('li', { text: x })))),
       list(t.curriculum).length > 0 && psec(h2(t.curriculumHeading),
-        h('ul', { class: 'tiles', style: 'grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))' }, list(t.curriculum).map((c, i) => h('li', { class: 'panel', style: `--tint:${pTint(i)}` },
+        h('ul', { class: 'tiles' }, list(t.curriculum).map((c, i) => h('li', { class: 'card' },
           isUrl(c.url) ? h('p', {}, linkOut(c.url, c.spec || c.url)) : monoLabel(c.spec, 'p'), h('ul', { class: 'ticks' }, list(c.topics).map((x) => h('li', { text: x }))))))),
       isText(t.sensitivity) && psec(h2(t.sensitivityHeading), para(t.sensitivity)),
       isText(t.packLabel) && psec(h2(t.packHeading), para(t.packBody),
