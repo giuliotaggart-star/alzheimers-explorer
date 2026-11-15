@@ -3080,42 +3080,60 @@
    "name": "What you think",
    "tint": "peri",
    "glowX": 15,
-   "glowY": 100
+   "glowY": 100,
+   "kicker": "PART 1",
+   "title": "DEMENTIA POLL",
+   "line": "Test your knowledge"
   },
   {
    "id": "pivot",
    "name": "What dementia is",
    "tint": "rose",
    "glowX": 85,
-   "glowY": 100
+   "glowY": 100,
+   "kicker": "PART 2",
+   "title": "MYTH BUSTING",
+   "line": "What dementia really is"
   },
   {
    "id": "video",
    "name": "The data",
    "tint": "cream",
    "glowX": 80,
-   "glowY": 0
+   "glowY": 0,
+   "kicker": "PART 3",
+   "title": "DEEP DIVE",
+   "line": "Inside a real study"
   },
   {
    "id": "lab",
    "name": "The lab",
    "tint": "coral",
    "glowX": 20,
-   "glowY": 0
+   "glowY": 0,
+   "kicker": "PART 4",
+   "title": "THE LAB",
+   "line": "Run a real investigation"
   },
   {
    "id": "explore",
    "name": "Solo explore",
    "tint": "peri",
    "glowX": 80,
-   "glowY": 100
+   "glowY": 100,
+   "kicker": "PART 5",
+   "title": "EXPLORE",
+   "line": "Ask your own question"
   },
   {
    "id": "further",
    "name": "Take it further",
    "tint": "cream",
    "glowX": 50,
-   "glowY": 100
+   "glowY": 100,
+   "kicker": "PART 6",
+   "title": "TAKE IT FURTHER",
+   "line": "Prize, UCAS and teachers"
   }
  ],
  "pivot": {

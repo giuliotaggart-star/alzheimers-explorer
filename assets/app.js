@@ -730,7 +730,7 @@
   const badge = (n, name) => monoLabel(`${pad3(n)} · ${name}`, 'p');
   // A section is one black surface: no border, no background. It declares its glow, and holds a head, a visual and an action.
   function sectionEl(def, cls, headKids, visual, action) {
-    return h('section', { class: ['sec', 'rv', cls].filter(Boolean).join(' '), id: def.id, 'data-id': def.id, 'aria-label': def.name,
+    return h('section', { class: ['sec', 'rv', cls].filter(Boolean).join(' '), id: def.id, 'data-id': def.id, 'aria-label': def.title || def.name,
       'data-tint': def.tint || 'coral', 'data-glow-x': isNum(def.glowX) ? def.glowX : 50, 'data-glow-y': isNum(def.glowY) ? def.glowY : 100 },
     h('div', { class: 'wrap' },
       h('div', { class: 'shead', 'data-rv': '0' }, list(headKids.flat ? headKids.flat(Infinity) : headKids)),
@@ -739,7 +739,39 @@
   }
   const nextId = (def) => { const i = homeSecs.findIndex((x) => x.id === def.id); return i >= 0 && homeSecs[i + 1] ? homeSecs[i + 1].id : null; };
   const nextPill = (def, text, attrs) => (isText(text) && nextId(def) ? pill(text, () => go(nextId(def)), attrs) : null);
-  const head = (n, def, title, lead) => [badge(n, def.name), h('h2', { class: 'sech' }, fillNodes(title)), para(lead, 'lead')];
+  /* ---------- chapter openers (round 2, part C): every main section starts with a kicker, a big fitted title and one line ---------- */
+  const OPENERS = new Set();
+  function openerEl(def) {
+    if (!isText(def.title)) return null;
+    const words = String(def.title).split(/\s+/);
+    const tEl = h('h2', { class: 'otitle', 'aria-label': def.title });
+    const op = h('header', { class: 'opener' }, h('p', { class: 'okick label', text: def.kicker || '' }), tEl, para(def.line, 'oline'));
+    op._words = words; op._title = tEl;
+    OPENERS.add(op);
+    return op;
+  }
+  // the same fit-to-width as UNRAVEL: the title spans 88% of the content width; under 600px wide a title of two or more words breaks onto two lines
+  function fitOpeners() {
+    OPENERS.forEach((op) => {
+      if (!op.isConnected) { OPENERS.delete(op); return; }
+      const narrow = document.documentElement.clientWidth < 600 && op._words.length > 1;
+      const key = narrow ? 'n' : 'w';
+      if (op._key !== key) {
+        op._key = key;
+        const cut = narrow ? Math.ceil(op._words.length / 2) : op._words.length;
+        const lines = [op._words.slice(0, cut).join(' '), op._words.slice(cut).join(' ')].filter(Boolean);
+        let i = 0;
+        op._title.replaceChildren(...lines.map((ln) => h('span', { class: 'oln', 'aria-hidden': 'true' }, [...ln].map((ch) => h('span', { class: 'ol', style: `--i:${i++}`, text: ch === ' ' ? '\u00a0' : ch })))));
+      }
+      const avail = op.clientWidth || op.parentElement.clientWidth;
+      op._title.style.fontSize = '100px';
+      const widest = Math.max(...[...op._title.children].map((x) => x.offsetWidth)) || 1;
+      op._title.style.fontSize = Math.max(28, 100 * 0.88 * avail / widest) + 'px';
+    });
+  }
+  // under the opener, the section's own heading is a sub-heading, unless it only repeats the opener's line
+  const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+  const head = (n, def, title, lead) => [openerEl(def), isText(title) && !same(title, def.line) && !same(title, def.title) ? h('h3', { class: 'sech' }, fillNodes(title)) : null, para(lead, 'lead')];
 
   /* 001 · the title screen: UNRAVEL, one sentence, one button. The word is fitted to the width; the thread leaves its last letter. */
   const ROTATE = [-4, 3, -2, 4, -3, 2, -4];
@@ -972,7 +1004,7 @@
       if (ev.type === 'loop') {
         // one loose, wide loop: a prolate trochoid, which crosses itself once and never bends tighter than the minimum radius
         const avail = ev.bottom - ev.y;
-        let r = Math.min(phone ? 62 : 110, W * 0.085);
+        let r = phone ? 62 : Math.min(110, W * 0.085);
         const pOf = (rr) => Math.max(2, rr - Math.sqrt(1.06 * minR * rr));
         while (r > minR * 1.5 && 2 * Math.PI * pOf(r) > avail) r -= 4;
         const p = pOf(r), y0 = Math.max(ev.y, wp[wp.length - 1].y + 40);
@@ -997,6 +1029,21 @@
     // arc position of each waypoint (for the travelling wave)
     let cum = 0;
     wp.forEach((q, i) => { if (i) cum += Math.hypot(q.x - wp[i - 1].x, q.y - wp[i - 1].y); q.cum = cum; q.x0 = q.x; q.y0 = q.y; });
+    // the wave is damped where the line already turns, so it can never pinch a bend below the minimum radius
+    wp.forEach((q, i) => {
+      if (!q.amp || i === 0 || i === wp.length - 1) return;
+      const a0 = wp[i - 1], b0 = wp[i + 1];
+      const u = Math.atan2(q.y - a0.y, q.x - a0.x), v = Math.atan2(b0.y - q.y, b0.x - q.x);
+      let turn = Math.abs(v - u); if (turn > Math.PI) turn = 2 * Math.PI - turn;
+      const near = Math.min(Math.hypot(q.x - a0.x, q.y - a0.y), Math.hypot(b0.x - q.x, b0.y - q.y));
+      const rad = turn > 1e-3 ? near / turn : 1e9;                 // the radius this corner already has
+      q.amp = Math.min(q.amp, Math.max(0, (rad - HT.geo.minR) / 3));
+    });
+    // and the damping is spread to its neighbours, so the wave eases out of a bend instead of stopping at one point
+    for (let pass = 0; pass < 3; pass += 1) {
+      const prev = wp.map((q) => q.amp);
+      wp.forEach((q, i) => { q.amp = Math.min(prev[i], 0.55 * (prev[i - 1] == null ? prev[i] : prev[i - 1]) + 0.45 * prev[i], 0.55 * (prev[i + 1] == null ? prev[i] : prev[i + 1]) + 0.45 * prev[i]); });
+    }
     return wp;
   }
 
@@ -1028,6 +1075,7 @@
     if (!HT.on || !HT.svg) return;
     const secs = document.querySelectorAll('main .sec');
     if (!secs.length) return;
+    fitOpeners();
     HT.wp = htWaypoints();
     const sp = HT.title ? pageRect(HT.title.sec) : null;
     HT.geo.titleBottom = sp ? sp.b : 0;
@@ -1171,7 +1219,7 @@
   HT.knotsAt = (sec, events) => { sec.querySelectorAll('.knotbtn').forEach((btn) => { const k = KN.map.get(btn); if (!k || !btn.isConnected) return; knotGeometry(k); events.push({ type: 'knot', y: k.g.A.y, k }); }); };
   HT.knotWaypoints = (ev, wp, add, gutterTo) => {
     const k = ev.k;
-    gutterTo(k.g.A.y - 1);
+    gutterTo(k.g.A.y - 90);   // the last moving gutter point stays well clear of the fixed anchor, so the wave cannot kink the line
     k.iA = wp.length; add(k.g.A.x, k.g.A.y, 0, true);
     k.closed.forEach((q) => add(q.x, q.y, 0, true));
     k.iB = wp.length; add(k.g.B.x, k.g.B.y, 0, true);
@@ -1409,7 +1457,7 @@
     const explainer = h('div', { class: 'dexplain' },
       scene.svg, caption, stepNote, foot,
       h('div', { class: 'dbar' }, dots, next));
-    return sectionEl(def, 'datasec', [badge(n, def.name), h('h2', { class: 'sech' }, fillNodes(v.heading))], (grid.append(explainer, panel), grid), null);
+    return sectionEl(def, 'datasec', head(n, def, v.heading, null), (grid.append(explainer, panel), grid), null);
   }
 
   /* 002 · what do you already know: one statement at a time, three answers, then the score and a plain reason for each */
@@ -1664,7 +1712,7 @@
     const items = list(data.insights);
     const pv = data.pivot || {};
     const cells = list(data.cellTypes);
-    const sec = h('section', { class: 'sec insights', id: def.id, 'data-id': def.id, 'aria-label': def.name, 'data-tint': def.tint || 'coral', 'data-glow-x': isNum(def.glowX) ? def.glowX : 50, 'data-glow-y': isNum(def.glowY) ? def.glowY : 100 });
+    const sec = h('section', { class: 'sec insights', id: def.id, 'data-id': def.id, 'aria-label': def.title || def.name, 'data-tint': def.tint || 'coral', 'data-glow-x': isNum(def.glowX) ? def.glowX : 50, 'data-glow-y': isNum(def.glowY) ? def.glowY : 100 });
     const K = items.map(() => ({ open: false }));   // which knots are open
     KN.reg.length = 0; KN.map.clear();
     const seen = new Set();
@@ -1685,15 +1733,15 @@
       const next = pill(pv.nextLabel, () => (isLast ? go(nextId(def)) : goScreen(i + 1)), { 'data-k': 'next-' + i });
       const el = h('div', { class: 'screen', 'data-i': String(i) },
         h('div', { class: 'itext' },
-          i === 0 && badge(n, def.name),
-          h('h2', { class: 'sech', tabindex: '-1' }, it.headline),
+          h('h3', { class: 'sech', tabindex: '-1' }, it.headline),
           h('p', { class: 'ibody' }, it.body)),
         h('div', { class: 'gfxwrap' }, knot && h('div', { class: 'knotrow' }, btn), h('div', { class: 'gfxbox' }, g.el)),
         h('div', { class: 'inext' }, next),
         panel);
       screens.push({ el, g, panel, btn, it, kn: knot ? knotRegister({ btn, hit, lbl, panel, screen: el, onToggle: (open) => { K[i].open = open; el.classList.toggle('knot-open', open); if (open) playKnot(i); } }) : null });
     });
-    sec.append(...screens.map((x) => x.el));
+    const op = openerEl(def);
+    sec.append(...(op ? [h('div', { class: 'openerwrap' }, op)] : []), ...screens.map((x) => x.el));
     sec._state = () => ({ seen: [...seen] });   // read by the checks
 
     // the panel for each knot: the title, then what the data file says; insight 2 also runs a short drawing of each protein
@@ -1722,7 +1770,7 @@
 
     function goScreen(i) {
       const el = screens[i].el;
-      scrollToY(topOf(el), () => { const hd = el.querySelector('h2'); if (hd) hd.focus({ preventScroll: true }); });
+      scrollToY(topOf(el), () => { const hd = el.querySelector('h3'); if (hd) hd.focus({ preventScroll: true }); });
     }
     // the knot unties in the thread and the panel fades in as the thread reaches it; pressing again ties it back up
     function toggleKnot(i) { if (screens[i].kn) knotToggle(screens[i].kn); }
@@ -2546,7 +2594,7 @@
     const host = h('div', { class: 'labhost' });
     labRT.host = host; labRT.def = def;
     host.append(labPicker());
-    const sec = sectionEl(def, 'labsec', [badge(n, def.name), h('h2', { class: 'sech' }, lab.heading), para(lab.intro, 'lead')], host, null);
+    const sec = sectionEl(def, 'labsec', head(n, def, lab.heading, lab.intro), host, null);
     // a return visit resumes where the student left off
     const last = store.get('lab.last');
     if (last && byId(cases, last)) { const m = labGet(last); if (m.step > 0 || m.max > 0 || m.locked) requestAnimationFrame(() => labOpen(last, { quiet: true })); }
@@ -2618,7 +2666,7 @@
       pages.length > 0 && h('div', { style: 'display:flex;flex-direction:column;gap:14px;margin-top:40px' }, monoLabel(f.tilesLabel, 'p'),
         h('ul', { class: 'tiles' }, pages.map((p, i) => h('li', { style: 'display:flex' }, h('a', { class: tileClass(i), style: `--tint:${tints[i % 3]};width:100%`, href: '#' + p },
           h('span', { class: 't', text: (data.nav || {})[p] || p }), isText(lines[p]) && h('span', { class: 's' }, fillNodes(lines[p])))))))];
-    return sectionEl(def, 'further', [badge(n, def.name), h('h2', { class: 'sech' }, fillNodes(f.heading))], visual, data.prize ? pillLink(prize.cta, '#prize') : null);
+    return sectionEl(def, 'further', head(n, def, f.heading, null), visual, data.prize ? pillLink(prize.cta, '#prize') : null);
   }
 
   function renderHome() {
@@ -2754,13 +2802,20 @@
     const bar = $('topbar');
     nav.setAttribute('aria-label', ui('site'));
     const first = homeSecs[0] ? homeSecs[0].id : 'question';
-    const menu = h('button', { type: 'button', class: 'chip menu', 'aria-expanded': 'false', 'aria-controls': 'navlinks', text: ui('menu'), onclick: (ev) => { const open = !bar.classList.contains('open'); bar.classList.toggle('open', open); ev.currentTarget.setAttribute('aria-expanded', String(open)); ev.currentTarget.textContent = open ? ui('close') : ui('menu'); } });
+    const closeAll = () => { bar.classList.remove('open', 'parts-open'); menu.setAttribute('aria-expanded', 'false'); menu.textContent = ui('menu'); partsBtn.setAttribute('aria-expanded', 'false'); };
+    const menu = h('button', { type: 'button', class: 'chip menu', 'aria-expanded': 'false', 'aria-controls': 'navlinks', text: ui('menu'), onclick: (ev) => { const open = !bar.classList.contains('open'); closeAll(); bar.classList.toggle('open', open); ev.currentTarget.setAttribute('aria-expanded', String(open)); ev.currentTarget.textContent = open ? ui('close') : ui('menu'); } });
+    // the parts of the home page, named by their chapter openers
+    const parts = homeSecs.filter((d) => isText(d.title));
+    const partsBtn = h('button', { type: 'button', class: 'chip partsbtn', 'aria-expanded': 'false', 'aria-controls': 'partlinks', text: ui('sections'), onclick: (ev) => { const open = !bar.classList.contains('parts-open'); closeAll(); bar.classList.toggle('parts-open', open); ev.currentTarget.setAttribute('aria-expanded', String(open)); } });
+    const partList = h('ul', { class: 'partlinks', id: 'partlinks' }, parts.map((d) => h('li', {}, h('a', { href: hashFor(d.id), 'data-k': 'part-' + d.id, onclick: (ev) => { closeAll(); if (state.tab === 'home') { ev.preventDefault(); go(d.id); } } }, h('span', { class: 'pk', text: d.kicker || '' }), ' ', d.title))));
     nav.replaceChildren(
       h('a', { class: 'brand', href: hashFor(first), onclick: (ev) => { if (state.tab === 'home') { ev.preventDefault(); go(first); } }, text: data.meta.title || '' }),
       h('div', { class: 'navright' },
-        h('ul', { class: 'navlinks', id: 'navlinks' }, availableTabs().map((id) => h('li', {}, h('a', { href: '#' + id, 'aria-current': state.tab === id ? 'page' : null, onclick: () => { bar.classList.remove('open'); menu.setAttribute('aria-expanded', 'false'); }, text: (data.nav || {})[id] || id })))),
+        parts.length ? partsBtn : null, parts.length ? partList : null,
+        h('ul', { class: 'navlinks', id: 'navlinks' }, availableTabs().map((id) => h('li', {}, h('a', { href: '#' + id, 'aria-current': state.tab === id ? 'page' : null, onclick: () => closeAll(), text: (data.nav || {})[id] || id })))),
         menu));
   }
+
 
   function renderCredits() {
     const m = data.meta;

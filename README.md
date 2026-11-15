@@ -22,6 +22,8 @@ The home page is one continuous, dark page: a title screen, the poll, four scree
 
 The other pages: `#prize`, `#ucas`, `#teachers`.
 
+**Chapter openers.** Every main section starts with a full-width opener: a mono kicker, the part title in the display face fitted to 88% of the content width (the same fit-to-width code as UNRAVEL), and one line under it. Their wording is `sections[].kicker`, `.title` and `.line`. The openers also name the parts in the Sections menu in the top bar.
+
 **Language split.** The name, hero, poll and pivot say *dementia*. From the pivot on, *Alzheimer's* is the disease in the data. The only place the lab says *dementia* is the cognitive-status labels. The checker enforces it.
 
 **Look (Build Spec v5).** Dark only. Eight colour tokens in `assets/app.css` (`--bg`, `--card`, `--cream`, `--muted`, `--coral`, `--peri`, `--rose`, `--line`), plus `--lilac` and `--sand` for the fifth and sixth cell types. Colour arrives as glow in the page background only, never inside a card. Three faces, all self-hosted: Bagel Fat One (title, section titles, big numbers), Plus Jakarta Sans (body), DM Mono (labels). One card style, used everywhere (flat `--card` fill, 20px radius, 1px border at 8% cream, 28px padding; no glow or gradient inside; label, then heading, then body, then at most one action; never a card inside a card). A choice card shows selection with a 2px cream border. Headline figures are plain text, not cards. Other components: orb, chip, pill button, row of equal choice cards.

@@ -332,6 +332,12 @@ body[data-tab="home"] #tabs { padding-left: 30px; }
 .navlinks a:hover, .navlinks a[aria-current="page"] { color: var(--cream); }
 .navright { display: flex; align-items: center; gap: 12px; transition: opacity 600ms var(--ease-out); }
 .menu { display: none; }
+.partsbtn { order: -1; }
+.partlinks { display: none; position: absolute; top: 60px; right: var(--gutter); flex-direction: column; align-items: flex-start; padding: 12px 24px; border-radius: 20px; background: var(--card); border: 1px solid rgb(251 233 207 / 0.08); }
+.topbar.parts-open .partlinks { display: flex; }
+.partlinks a { display: inline-flex; gap: 10px; align-items: center; min-height: 44px; font-family: var(--mono); font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cream); text-decoration: none; }
+.partlinks a:hover { text-decoration: underline; text-underline-offset: 0.3em; }
+.partlinks .pk { color: var(--muted); }
 body[data-tab="home"]:not(.past-title) .brand, body[data-tab="home"]:not(.past-title) .navright { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity 600ms var(--ease-out), visibility 0s 600ms; }
 body.past-title .topbar, body:not([data-tab="home"]) .topbar { background: linear-gradient(to bottom, var(--bg) 72%, transparent); }
 @media (max-width: 760px) {
@@ -342,6 +348,8 @@ body.past-title .topbar, body:not([data-tab="home"]) .topbar { background: linea
 
 .rname { position: absolute; left: 48px; top: 50%; transform: translateY(-50%); white-space: nowrap; opacity: 0; transition: opacity 500ms; pointer-events: none; }
 @media (min-width: 901px) { body[data-tab="home"] .sec { padding-left: max(var(--gutter), 96px); } }
+/* phones: the thread runs at 10px, so home content starts at 26px and the thread's wave never touches it */
+@media (max-width: 599px) { body[data-tab="home"] .sec { padding-left: 26px; } body[data-tab="home"] .credits { padding-left: 26px; } }
 
 /* ---------- home sections: one black surface, no joins ---------- */
 .sec { position: relative; overflow-x: clip; min-height: 100svh; display: flex; align-items: center; padding: 96px var(--gutter); scroll-snap-align: start; }
@@ -354,6 +362,19 @@ body.past-title .topbar, body:not([data-tab="home"]) .topbar { background: linea
 .rv.in [data-rv] { opacity: 1; transform: none; }
 [data-rv="1"] { --rv: 1; }
 [data-rv="2"] { --rv: 2; }
+
+/* ---------- chapter openers (round 2, part C) ---------- */
+.opener { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; min-height: 70vh; padding-top: 12vh; width: 100%; }
+.opener .okick { color: var(--muted); font-size: 13px; }
+.otitle { margin: 0; font-family: var(--display); font-weight: 400; line-height: 0.9; letter-spacing: -0.01em; color: var(--cream); white-space: nowrap; }
+.otitle .oln { display: block; width: max-content; }
+.otitle .ol { display: inline-block; }
+.oline { font-size: 1.5rem; line-height: 1.35; color: rgb(251 233 207 / 0.72); }
+.sec.rv:not(.in) .opener .ol { opacity: 0; transform: translateY(24px); }
+.sec.rv.in .opener .ol { transition: transform 520ms cubic-bezier(.2,.8,.2,1), opacity 400ms ease; transition-delay: calc(var(--i) * 40ms); }
+.openerwrap { position: relative; z-index: 2; padding: 76px var(--gutter) 0 54px; }
+@media (min-width: 900px) { .openerwrap { padding: 96px 48px 0 124px; } }
+@media (prefers-reduced-motion: reduce) { .sec.rv:not(.in) .opener .ol { opacity: 1; transform: none; } .sec.rv.in .opener .ol { transition: none; } }
 
 /* ---------- 001 · the title screen ---------- */
 .titlescreen { justify-content: center; text-align: center; overflow-x: clip; overflow-y: visible; position: relative; z-index: 1; }
