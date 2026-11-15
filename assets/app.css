@@ -120,12 +120,26 @@ button.chip:hover, a.chip:hover { color: var(--bg); background: var(--cream); }
 
 /* ---------- 003 · what dementia is: four full-height screens with a thread down the left ---------- */
 .sec.insights, body[data-tab="home"] .sec.insights { display: block; padding: 0; overflow: visible; }
-.screen { position: relative; z-index: 2; min-height: 100svh; display: grid; align-content: center; gap: 14px; padding: 76px var(--gutter) 28px 54px; scroll-snap-align: start; }
-.screen .itext { display: flex; flex-direction: column; gap: 12px; }
-.screen .sech { max-width: none; font-size: clamp(1.7rem, 7.2vw, 3.4rem); line-height: 1.02; }
-.screen .ibody { font-size: clamp(15px, 4vw, 20px); line-height: 1.45; color: var(--muted); max-width: 46ch; }
-.gfxwrap { position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.gfxbox { display: grid; place-items: center; }
+/* ---------- 003 · Myth busting: text on the left, the drawing on the right (round 2, part A) ---------- */
+.screen { position: relative; z-index: 2; min-height: 100svh; display: grid; align-content: center; gap: 20px; padding: 76px var(--gutter) 28px 54px; scroll-snap-align: start; }
+.screen .itext { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; max-width: 34em; }
+.myth { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; color: var(--muted); }
+.myth .label { color: var(--muted); }
+.mythq { quotes: none; position: relative; font-size: 1.0625rem; }
+.mythq::after { content: ""; position: absolute; left: 0; top: 55%; height: 1px; width: 0; background: currentColor; transition: width 600ms ease; }
+.myth.struck .mythq::after { width: 100%; }
+.screen .sech { max-width: none; font-size: clamp(1.8rem, 6.4vw, 3rem); line-height: 1.03; }
+.screen .ibody { font-size: 1.25rem; line-height: 1.6; color: var(--body); max-width: 34em; }
+.gfxwrap { position: relative; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.gfxbox { display: grid; place-items: center; min-width: 0; }
+.gnote { color: var(--muted); font-size: 11px; }
+@media (min-width: 900px) {
+  .screen { grid-template-columns: repeat(12, minmax(0, 1fr)); align-items: center; column-gap: 32px; padding: 96px 48px 48px 124px; }
+  .screen .itext { grid-column: 1 / 6; }
+  .screen .gfxwrap { grid-column: 6 / 13; }
+  .screen .gfx, .screen .gfxbox { max-height: none; }
+  .gfxbox > svg { max-height: 62svh; }
+}
 .gfx { display: block; width: 100%; height: auto; max-height: 27svh; }
 /* opened: on a phone the panel takes the graphic's place; on a wide screen it sits over it */
 .screen { position: relative; }
@@ -154,11 +168,6 @@ button.chip:hover, a.chip:hover { color: var(--bg); background: var(--cream); }
 .kcap.on { color: var(--cream); }
 .inext { display: flex; }
 @media (min-width: 900px) {
-  .screen { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); grid-template-areas: "g t" "g p"; align-content: center; align-items: center; column-gap: clamp(32px, 6vw, 96px); padding: 96px 48px 48px 124px; }
-  .screen .itext { grid-area: t; align-self: end; }
-  .screen .gfxwrap { grid-area: g; }
-  .screen .inext { grid-area: p; align-self: start; padding-top: 12px; }
-  .screen .sech { font-size: clamp(2.2rem, 3.6vw, 3.6rem); }
   .gfx { max-height: 52svh; }
     }
 

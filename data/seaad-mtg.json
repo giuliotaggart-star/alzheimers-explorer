@@ -83,7 +83,11 @@
   "footnote": "{{cellsTotal}} cells from {{donorTotal}} donors.",
   "stepLabel": "Step {{n}} of {{total}}",
   "pauseLabel": "Pause the background video",
-  "playLabel": "Play the background video"
+  "playLabel": "Play the background video",
+  "brainLabels": {
+   "lobe": "Temporal lobe",
+   "sample": "Sample taken here"
+  }
  },
  "poll": {
   "framing": "Six statements. Go with your gut.",
@@ -408,6 +412,34 @@
   {
    "term": "PLACEHOLDER",
    "plain": "PLACEHOLDER: Giulio adds every science word a Year 12 student would not know."
+  },
+  {
+   "term": "dementia",
+   "plain": "A set of symptoms, including memory loss and confusion, caused by diseases of the brain."
+  },
+  {
+   "term": "neurons",
+   "plain": "Brain cells that send and receive signals."
+  },
+  {
+   "term": "pathology level",
+   "plain": "A pathologist’s grade of how much Alzheimer’s-related damage a brain shows."
+  },
+  {
+   "term": "single-cell sequencing",
+   "plain": "Reading which genes are active in each cell separately."
+  },
+  {
+   "term": "middle temporal gyrus",
+   "plain": "A fold of the cortex on the side of the brain, in the temporal lobe."
+  },
+  {
+   "term": "nuclei",
+   "plain": "The part of a cell that holds its DNA. Singular: nucleus."
+  },
+  {
+   "term": "mRNA",
+   "plain": "The message a cell copies from a gene when that gene is switched on."
   }
  ],
  "donors": [
@@ -3143,7 +3175,8 @@
   }
  ],
  "pivot": {
-  "nextLabel": "Next"
+  "nextLabel": "Next",
+  "mythLabel": "Myth"
  },
  "explore": {
   "heading": "Ask your own question",
@@ -3179,103 +3212,149 @@
  "insights": [
   {
    "id": "symptoms",
-   "headline": "Dementia is the symptoms. Alzheimer’s is one cause.",
-   "body": "Dementia means memory loss and confusion that get in the way of daily life. Alzheimer’s disease is the most common cause, but not the only one.",
-   "alt": "A large shape labelled Dementia splits into several causes. The Alzheimer’s piece is the largest and glows.",
+   "myth": "\"Dementia and Alzheimer’s are the same thing.\"",
+   "headline": "Dementia is not one disease.",
+   "body": "[[Dementia]] is the name for a set of **symptoms**: memory loss, confusion and trouble with everyday tasks, getting worse over time. It is not a disease in itself. ==Several different brain diseases cause dementia.== **Alzheimer’s disease** is the most common of them.",
    "graphic": {
-    "dementia": "Dementia",
-    "alzheimers": "Alzheimer’s disease"
+    "ringLabel": "DEMENTIA: the symptoms",
+    "note": "Not to scale disc lines (shown on tap):",
+    "discs": [
+     {
+      "name": "Alzheimer’s disease",
+      "line": "The most common cause. The one this site looks at."
+     },
+     {
+      "name": "Vascular dementia",
+      "line": "Caused by reduced blood flow to the brain."
+     },
+     {
+      "name": "Lewy body dementia",
+      "line": "Linked to protein deposits called Lewy bodies inside neurons."
+     },
+     {
+      "name": "Frontotemporal dementia",
+      "line": "Damage starts in the front and side regions of the brain."
+     }
+    ]
+   },
+   "knot": null,
+   "alt": "A ring labelled dementia, holding four labelled discs: Alzheimer’s disease, the largest, with vascular, Lewy body and frontotemporal dementia."
+  },
+  {
+   "id": "cells-disease",
+   "myth": "\"Dementia is just part of getting old.\"",
+   "headline": "Alzheimer’s is a physical disease of brain cells.",
+   "body": "Your brain works because billions of [[neurons]] pass signals to each other. In Alzheimer’s disease, neurons slowly **stop working, lose their connections and die**. The damage begins long before any symptoms show. ==Pathologists can see this damage under a microscope and grade it==, from **Not AD** to **High**. That grade is called the [[pathology level]].",
+   "graphic": {
+    "levels": [
+     "Not AD",
+     "Low",
+     "Intermediate",
+     "High"
+    ],
+    "note": "Illustration, not data"
    },
    "knot": {
     "label": "Unravel this",
-    "title": "What are the other causes?",
-    "body": "Vascular dementia, Lewy body dementia and frontotemporal dementia are other causes."
-   }
-  },
-  {
-   "id": "proteins",
-   "headline": "In Alzheimer’s, two proteins build up.",
-   "body": "Amyloid forms plaques between neurons. Tau forms tangles inside them.",
-   "alt": "Two neurons. Plaques appear in the gap between them, then tangles grow inside one.",
-   "knot": {
-    "label": "Unravel this",
-    "title": "Plaque or tangle?",
+    "title": "What do pathologists actually see?",
+    "body": "Clumps of two proteins that should not be there, called amyloid and tau. The more clumps, and the further they have spread, the higher the pathology level. Every chart in the lab sorts donors by this grade. knot.scenes: reuse the existing plaque scene then the tangle scene, captions:",
     "steps": [
      {
       "scene": "plaque",
-      "caption": "Plaque: amyloid builds up in the gap between neurons."
+      "caption": "Amyloid builds up in the gaps between neurons."
      },
      {
       "scene": "tangle",
-      "caption": "Tangle: tau builds up inside a neuron."
+      "caption": "Tau builds up inside neurons."
      }
     ]
-   }
+   },
+   "alt": "A network of neurons. As the pathology level rises, links fade, neurons dim and immune cells gather."
   },
   {
    "id": "cells",
+   "myth": "\"The brain is made of one kind of cell.\"",
    "headline": "The brain is not one kind of cell.",
-   "body": "Neurons send signals. Other cells protect, feed and insulate them. A disease can hit some types hard and barely touch others.",
-   "alt": "Six clusters of dots, one colour for each cell type. The same colours are used in every later chart.",
-   "knot": {
-    "label": "Unravel this",
-    "title": "Meet the cell types",
-    "lines": [
+   "body": "Neurons get the attention, but they are only part of the picture, and they are not all alike. {cell:l2-3-it|Excitatory neurons} **pass signals on**. {cell:sst|Inhibitory neurons} **calm signals down**. {cell:microglia-pvm|Microglia} are the brain’s **immune cells** and clear up damage. Support cells feed neurons and insulate their wiring. ==A disease can hit one type hard and leave its neighbour untouched.== group labels (plain name / scientific name / job shown on tap):",
+   "graphic": {
+    "groups": [
      {
-      "cellType": "sst",
-      "text": "A neuron. Sends signals."
+      "plain": "Excitatory neurons",
+      "sci": "L2/3 IT, L5 IT",
+      "job": "Pass signals on, and link brain areas together.",
+      "cellType": "l2-3-it"
      },
      {
-      "cellType": "microglia-pvm",
-      "text": "Protects the brain."
+      "plain": "Inhibitory neurons",
+      "sci": "Sst",
+      "job": "Switch other neurons off, keeping activity balanced.",
+      "cellType": "sst"
      },
      {
-      "cellType": "oligodendrocyte",
-      "text": "Insulates neurons."
+      "plain": "Immune cells",
+      "sci": "Microglia",
+      "job": "Patrol the brain and clear up debris.",
+      "cellType": "microglia-pvm"
      },
      {
-      "cellType": "astrocyte",
-      "text": "Feeds and supports neurons."
-     },
-     {
-      "cellType": "l2-3-it",
-      "text": "A neuron. Sends signals."
-     },
-     {
-      "cellType": "l5-it",
-      "text": "A neuron. Sends signals."
+      "plain": "Support cells",
+      "sci": "Astrocytes, oligodendrocytes",
+      "job": "Feed neurons and insulate their wiring.",
+      "cellType": "astrocyte"
      }
     ]
-   }
+   },
+   "knot": {
+    "label": "Unravel this",
+    "title": "Why does this matter?",
+    "body": "If you only measure the brain as a whole, a big loss in one small group of cells can vanish into the average. You will meet three of these cell types again in the lab."
+   },
+   "alt": "Four labelled groups of cells: excitatory neurons with long links, inhibitory neurons with short blunt links, branching immune cells, and wrapping support cells."
   },
   {
    "id": "one-at-a-time",
-   "headline": "So you have to look one cell at a time.",
-   "body": "Grind up tissue and you get an average that hides which cells changed. Reading each cell separately shows it.",
-   "alt": "The six clusters blur into one grey smudge, then separate again.",
-   "knot": null
+   "myth": "\"Scientists already know exactly how Alzheimer’s damages the brain.\"",
+   "headline": "Nobody knows yet which cells go first.",
+   "body": "Which cells are damaged **first**? Do immune cells **protect** the brain or make things worse? These are open questions that researchers are working on now. To answer them, they had to stop grinding tissue into one average. ==They started reading cells one at a time.== This is called [[single-cell sequencing]].",
+   "graphic": {
+    "labels": [
+     "Tissue ground up: one average",
+     "One cell at a time: each type visible"
+    ],
+    "controls": [
+     "Averaged",
+     "One at a time"
+    ]
+   },
+   "knot": null,
+   "nextLabel": "See the study",
+   "alt": "The same cells shown twice: blurred into one grey average, and separated into their four coloured types."
   }
  ],
  "dataSteps": [
   {
-   "caption": "{{donorTotal}} people donated their brains to research after they died.",
-   "alt": "A brain outline."
+   "caption": "**{{donorTotal}} people** donated their brains to research after they died.",
+   "alt": "A side view of the brain."
   },
   {
-   "caption": "Scientists took a small piece from one region involved in language and memory.",
-   "alt": "A small block lifts out of the side of the brain."
+   "caption": "Pathologists graded each brain’s [[pathology level]]: **Not AD, Low, Intermediate or High**.",
+   "alt": "Four columns, one for each pathology level, filling with the real number of donors."
   },
   {
-   "caption": "They separated the tissue into single cell nuclei.",
-   "alt": "The block breaks into individual dots."
+   "caption": "Scientists took a small piece from one region, the [[middle temporal gyrus]].",
+   "alt": "A small block lifts out of the temporal lobe."
   },
   {
-   "caption": "For each nucleus, they counted the mRNA messages: which genes were switched on.",
-   "alt": "One dot opens to show short strands being counted."
+   "caption": "They separated the tissue into single cell [[nuclei]].",
+   "alt": "The block breaks into individual nuclei."
   },
   {
-   "caption": "Add up one person’s cells and you get one dot on a chart.",
-   "alt": "The dots gather into a single dot that drops on to a chart."
+   "caption": "For each nucleus, they counted the [[mRNA]] messages: which genes were switched on.",
+   "alt": "One nucleus opens to show short strands being counted."
+  },
+  {
+   "caption": "==Add up one person’s cells and you get one dot on a chart.==",
+   "alt": "The nuclei gather into a single dot that drops on to a chart."
   }
  ]
 }

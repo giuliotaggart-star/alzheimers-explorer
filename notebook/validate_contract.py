@@ -178,11 +178,47 @@ def check(doc):
             errors.append(f"caseStudies[{i}]: plainTitle says 'dementia' but title does not")
 
     # section 003: four insight screens; each shows a headline and a body, a graphic, one Next pill, and (on three) a knot
+    IDS = ["symptoms", "cells-disease", "cells", "one-at-a-time"]
+    if [i.get("id") for i in doc.get("insights") or []] != IDS:
+        errors.append(f"insights: section 003 has exactly these four screens, in order: {IDS}")
+    cell_ids = {c.get("id") for c in doc.get("cellTypes") or []}
     for i, it in enumerate(doc.get("insights") or []):
         at = f"insights[{i}]"
-        for key in ("headline", "body", "alt"):
+        for key in ("myth", "headline", "body", "alt"):
             if not is_text(it.get(key)):
                 errors.append(f"{at}.{key}: needs text")
+        g = it.get("graphic") or {}
+        if it.get("id") == "symptoms":
+            if not is_text(g.get("ringLabel")) or not is_text(g.get("note")):
+                errors.append(f"{at}.graphic: the ring needs a label and a note")
+            if len(g.get("discs") or []) != 4:
+                errors.append(f"{at}.graphic.discs: four labelled discs")
+            for j, dsc in enumerate(g.get("discs") or []):
+                if not (is_text(dsc.get("name")) and is_text(dsc.get("line"))):
+                    errors.append(f"{at}.graphic.discs[{j}]: needs a name and a line")
+        if it.get("id") == "cells-disease":
+            if len(g.get("levels") or []) != 4 or not is_text(g.get("note")):
+                errors.append(f"{at}.graphic: four pathology levels and a note")
+        if it.get("id") == "cells":
+            if len(g.get("groups") or []) != 4:
+                errors.append(f"{at}.graphic.groups: four labelled groups")
+            for j, gr in enumerate(g.get("groups") or []):
+                if not (is_text(gr.get("plain")) and is_text(gr.get("sci")) and is_text(gr.get("job"))):
+                    errors.append(f"{at}.graphic.groups[{j}]: needs a plain name, a scientific name and a job")
+                if gr.get("cellType") not in cell_ids:
+                    errors.append(f"{at}.graphic.groups[{j}]: cellType {gr.get('cellType')!r} is not a cell type")
+        if it.get("id") == "one-at-a-time":
+            if len(g.get("labels") or []) != 2 or len(g.get("controls") or []) != 2:
+                errors.append(f"{at}.graphic: two view labels and two control labels")
+            if not is_text(it.get("nextLabel")):
+                errors.append(f"{at}.nextLabel is missing")
+        # Part 2 explains dementia and cells, not the proteins: those words belong in screen 2's knot only
+        for path, text in lab_strings(it, at):
+            if ".knot" in path:
+                continue
+            m = re.search(r"\b(amyloid|tau|plaque|plaques|tangle|tangles)\b", text, re.I)
+            if m:
+                errors.append(f"{path}: {m.group(0)!r} belongs only in the knot on the cells-disease screen")
         for key in ("headline", "body"):
             if "%" in str(it.get(key) or ""):
                 errors.append(f"{at}.{key}: no percentages in the insight screens")
@@ -325,8 +361,11 @@ def check_video(doc, errors, warnings):
         if key in v:
             errors.append(f"video.{key}: the film has no captions, transcript or watch-again button any more; remove it")
     steps = doc.get("dataSteps") or []
-    if len(steps) != 5:
-        errors.append(f"dataSteps: the explainer has exactly five steps, found {len(steps)}")
+    if len(steps) != 6:
+        errors.append(f"dataSteps: the explainer has exactly six steps, found {len(steps)}")
+    for key in ("lobe", "sample"):
+        if not is_text(((v.get("brainLabels")) or {}).get(key)):
+            errors.append(f"video.brainLabels.{key} is missing")
     for i, st in enumerate(steps):
         at = f"dataSteps[{i}]"
         for key in ("caption", "alt"):

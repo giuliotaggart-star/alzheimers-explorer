@@ -1768,6 +1768,7 @@
     return { el: svg, play: run, final: () => frame(0) };
   }
 
+  const LPV = () => data.pivot || {};
   function secPivot(def, n) {
     const items = list(data.insights);
     const pv = data.pivot || {};
@@ -1791,14 +1792,19 @@
       const lbl = knot ? h('span', { class: 'knotlbl', text: knot.label }) : null;
       const btn = knot ? h('button', { type: 'button', class: 'knotbtn', 'aria-expanded': 'false', 'aria-controls': kid, 'data-k': 'knot-' + i, onclick: () => toggleKnot(i) }, hit, lbl) : null;
       const isLast = i === items.length - 1;
-      const next = pill(pv.nextLabel, () => (isLast ? go(nextId(def)) : goScreen(i + 1)), { 'data-k': 'next-' + i });
+      const next = pill(it.nextLabel || pv.nextLabel, () => (isLast ? go(nextId(def)) : goScreen(i + 1)), { 'data-k': 'next-' + i });
+      // the myth is struck through once the screen has been on show for 1.2 seconds
+      const myth = h('p', { class: 'myth' }, monoLabel((LPV().mythLabel), 'span'), ' ', h('q', { class: 'mythq', text: it.myth }));
       const el = h('div', { class: 'screen', 'data-i': String(i) },
         h('div', { class: 'itext' },
+          myth,
           h('h3', { class: 'sech', tabindex: '-1' }, it.headline),
-          h('p', { class: 'ibody' }, richNodes(it.body))),
-        h('div', { class: 'gfxwrap' }, knot && h('div', { class: 'knotrow' }, btn), h('div', { class: 'gfxbox' }, g.el)),
-        h('div', { class: 'inext' }, next),
+          h('p', { class: 'ibody' }, richNodes(it.body)),
+          knot ? h('div', { class: 'knotrow' }, btn) : null,
+          h('div', { class: 'inext' }, next)),
+        h('div', { class: 'gfxwrap' }, h('div', { class: 'gfxbox' }, g.el), g.ctrl || null, isText(g.note) ? monoLabel(g.note, 'p', null, { class: 'label gnote' }) : null),
         panel);
+      el._myth = myth;
       screens.push({ el, g, panel, btn, it, kn: knot ? knotRegister({ btn, hit, lbl, panel, screen: el, onToggle: (open) => { K[i].open = open; el.classList.toggle('knot-open', open); if (open) playKnot(i); } }) : null });
     });
     const op = openerEl(def);
@@ -1842,6 +1848,7 @@
       if (seen.has(i)) return;
       seen.add(i);
       if (still()) screens[i].g.final(); else screens[i].g.play();
+      setTimeout(() => screens[i].el._myth.classList.add('struck'), still() ? 0 : 1200);
     }
     const inView = (el) => { const r = el.getBoundingClientRect(), vh = window.innerHeight || 800; const vis = Math.min(r.bottom, vh) - Math.max(r.top, 0); return vis >= 0.6 * Math.min(r.height, vh); };
     const check = () => { if (!sec.isConnected) return; screens.forEach((sc, i) => { if (!seen.has(i) && inView(sc.el)) seenScreen(i); }); };
