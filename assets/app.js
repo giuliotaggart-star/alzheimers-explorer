@@ -1379,7 +1379,7 @@
   const icon = (name) => { const svg = s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' }); svg.append(s('path', { d: ICON[name], fill: 'currentColor' })); return svg; };
 
   // The brain, as a left lateral view: points in a 100 x 85 box (x: 0 front, 100 back; y: 0 top), smoothed by the same spline as the thread.
-  const BRAIN = {"CEREBRUM":[[8,34],[10,22],[18,12],[30,5],[45,2],[60,3],[74,8],[86,17],[94,28],[97,40],[96,48],[91,55],[84,58],[77,59],[69,59],[60,61],[50,63],[40,62],[31,58],[24,52],[20,45],[19,39],[15,36],[11,35]],"SULCUS":[[21,41],[31,44],[43,45],[55,43],[64,39],[69,34]],"TEMPORAL":[[21,41],[31,44],[43,45],[55,43],[64,39],[69,34],[72,43],[71,52],[69,59],[60,61],[50,63],[40,62],[31,58],[24,52],[20,45]],"CBL":[[70,52],[79,50],[88,53],[93,59],[92,66],[85,70],[76,69],[70,63],[68,57]],"FOLIA":[[[72,57],[80,54],[89,57]],[[71,62],[80,58],[90,61]],[[73,66],[81,63],[88,65]],[[77,69],[83,67],[86,68]]],"STEM":[[65,58],[68,64],[68,71],[64,77],[59,81],[54,82],[56,74],[56,66],[54,60],[57,56]],"FOLDS":[[[14,25],[22,18],[31,17],[37,12]],[[32,9],[39,15],[47,13],[54,15]],[[57,8],[63,15],[73,13],[81,17]],[[85,15],[90,21],[94,24],[97,30]],[[12,33],[20,27],[28,30],[35,27]],[[40,23],[48,18],[54,24],[62,21]],[[66,18],[74,14],[82,21],[89,20]],[[91,30],[95,27],[97,33]],[[28,52],[36,56],[46,57],[57,55]],[[61,53],[66,49],[70,44]],[[34,50],[44,51],[54,50],[62,47]],[[32,58],[42,60],[52,60],[60,57]]],"BAND":[[37,49],[43,51],[49,51],[54,49],[53,55],[50,59],[45,61],[40,60],[37,57],[37,53]]};
+  const BRAIN = {"CEREBRUM":[[8,34],[10,22],[18,12],[30,5],[45,2],[60,3],[74,8],[86,17],[94,28],[97,40],[96,48],[91,55],[84,58],[77,59],[69,58],[60,59],[50,60],[40,59],[31,56],[24,51],[20,45],[19,39],[15,36],[11,35]],"SULCUS":[[18,44],[29,42],[40,40],[52,37],[62,33],[70,29]],"TEMPORAL":[[18,44],[29,42],[40,40],[52,37],[62,33],[70,29],[75,38],[73,48],[69,56],[60,58],[50,59],[40,58],[30,55],[22,50],[18,45]],"CBL":[[70,52],[79,50],[88,53],[93,59],[92,66],[85,70],[76,69],[70,63],[68,57]],"FOLIA":[[[72,57],[80,54],[89,57]],[[71,62],[80,58],[90,61]],[[73,66],[81,63],[88,65]],[[77,69],[83,67],[86,68]]],"STEM":[[65,58],[68,64],[68,71],[64,77],[59,81],[54,82],[56,74],[56,66],[54,60],[57,56]],"FOLDS":[[[14,25],[22,18],[31,17],[37,12]],[[32,9],[39,15],[47,13],[54,15]],[[57,8],[63,15],[73,13],[81,17]],[[85,15],[90,21],[94,24],[97,30]],[[12,33],[20,27],[28,30],[35,27]],[[40,23],[48,18],[54,24],[62,21]],[[66,18],[74,14],[82,21],[89,20]],[[91,30],[95,27],[97,33]],[[26,49],[34,52],[44,52],[54,50]],[[58,48],[63,44],[67,40]],[[30,47],[40,47],[50,46],[58,43]],[[28,54],[38,55],[48,54],[56,52]]],"BAND":[[34,46],[40,47],[46,46],[50,44],[50,50],[47,54],[42,55],[37,54],[34,51],[34,48]]};
   // one closed or open spline through points, in the brain's own coordinates
   function brainPath(pts, closed, sx, sy, ox, oy) {
     const P = pts.map(([x, y]) => ({ x: ox + x * sx, y: oy + y * sy }));
@@ -1410,7 +1410,7 @@
     g.append(s('path', { d: P(BRAIN.TEMPORAL, true), fill: coral, 'fill-opacity': 0.09, stroke: 'none' }));
     g.append(line(P(BRAIN.CEREBRUM, true), 1, 2.6));
     BRAIN.FOLDS.forEach((f) => g.append(line(P(f, false), 0.42, 1.8)));
-    g.append(line(P(BRAIN.SULCUS, false), 0.95, 3.4));
+    g.append(line(P(BRAIN.SULCUS, false), 0.65, 2.2));
     const band = s('path', { d: P(BRAIN.BAND, true), fill: coral, 'fill-opacity': 0.5, stroke: coral, 'stroke-width': 2 });
     g.append(band);
     if (labels) {
@@ -1761,7 +1761,7 @@
   /* Screen 2: a network of neurons; the four-segment control is the four pathology levels every chart in the lab uses. */
   function gfxCellsDisease(it) {
     const g0 = it.graphic || {}, cream = css('--cream', '#FBE9CF'), peri = css('--peri', '#8F92E6'), coral = css('--coral', '#F28B74');
-    const svg = gfxSvg(it, '0 0 640 430');
+    const svg = gfxSvg(it, '0 0 640 460');
     const rnd = seeded(31);
     const N = 14, nodes = [];
     for (let i = 0; i < N; i += 1) {
@@ -1785,8 +1785,8 @@
     });
     // a legend, so neither shape is unlabelled
     const leg = s('g');
-    leg.append(s('line', { x1: 16, y1: 414, x2: 40, y2: 414, stroke: peri, 'stroke-width': 2.5 }), s('circle', { cx: 28, cy: 414, r: 7, fill: peri, 'fill-opacity': 0.45, stroke: peri, 'stroke-width': 2 }), gfxMono(50, 419, 'Neurons', {}));
-    leg.append(s('circle', { cx: 186, cy: 414, r: 5, fill: coral }), gfxMono(200, 419, 'Immune cells', {}));
+    leg.append(s('line', { x1: 16, y1: 440, x2: 40, y2: 440, stroke: peri, 'stroke-width': 2.5 }), s('circle', { cx: 28, cy: 440, r: 7, fill: peri, 'fill-opacity': 0.45, stroke: peri, 'stroke-width': 2 }), gfxMono(50, 445, 'Neurons', {}));
+    leg.append(s('circle', { cx: 186, cy: 440, r: 5, fill: coral }), gfxMono(200, 445, 'Immune cells', {}));
     svg.append(leg);
     let lv = 0;
     const paint = (animate) => {
@@ -1851,7 +1851,7 @@
   /* Screen 4: the same cells blurred into one average, or separated into their types. The control switches between the two. */
   function gfxOneAtATime(it) {
     const g0 = it.graphic || {}, grey = css('--muted', '#B2ABA0'), cream = css('--cream', '#FBE9CF');
-    const svg = gfxSvg(it, '0 0 640 420');
+    const svg = gfxSvg(it, '0 0 640 460');
     const defs = s('defs'), filt = s('filter', { id: 'smudge2', x: '-40%', y: '-40%', width: '180%', height: '180%' });
     const blur = s('feGaussianBlur', { stdDeviation: 0 }); filt.append(blur); defs.append(filt); svg.append(defs);
     const field = s('g', { filter: 'url(#smudge2)' });
@@ -1866,7 +1866,7 @@
     });
     svg.append(field);
     const labs = s('g'); clusters.forEach((k) => labs.append(k.label)); svg.append(labs);
-    const cap = gfxText(320, 400, '', { 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 600 });
+    const cap = gfxText(320, 436, '', { 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 600 });
     svg.append(cap);
     const frame = (m) => {    // m: 0 = four clear types, 1 = one grey average
       blur.setAttribute('stdDeviation', (m * 10).toFixed(2));

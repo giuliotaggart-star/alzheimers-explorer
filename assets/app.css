@@ -133,7 +133,7 @@ button.chip:hover, a.chip:hover { color: var(--bg); background: var(--cream); }
 .gfxwrap { position: relative; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .gfxbox { display: grid; place-items: center; min-width: 0; }
 .gnote { color: var(--muted); font-size: 11px; }
-.gstack { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.gstack { display: flex; flex-direction: column; gap: 10px; min-width: 0; width: 100%; }
 .discline { min-height: 3.2em; font-size: 1rem; line-height: 1.45; color: var(--body); }
 .disc, .cgroup { cursor: pointer; }
 .disc:focus-visible, .cgroup:focus-visible { outline: 3px solid var(--cream); outline-offset: 2px; }
