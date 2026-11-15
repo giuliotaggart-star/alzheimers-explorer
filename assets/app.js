@@ -114,9 +114,69 @@
     if (last < template.length) out.push(template.slice(last));
     return out;
   }
-  const para = (t, cls, vars) => (isText(t) ? h('p', { class: cls || null }, fillNodes(t, vars)) : null);
+  const para = (t, cls, vars) => (isText(t) ? h('p', { class: cls || null }, richNodes(t, vars)) : null);
   const paras = (arr, cls, vars) => list(arr).map((t) => para(t, cls, vars));
   const monoLabel = (t, tag, vars, extra) => (isText(t) ? h(tag || 'span', Object.assign({ class: 'label' }, extra || {}), fillNodes(t, vars)) : null);
+
+  /* ---------- part D: guided text. Copy in the data file marks the few words that carry the point, and the renderer turns them into colour and weight.
+     Syntax: **strong**  [[glossary term]]  {cell:id} or {cell:id|words}  ==marker== (at most one per screen). Everything else is literal text. ---------- */
+  const RICH = /\*\*([^*]+)\*\*|\[\[([^\]]+)\]\]|\{cell:([a-z0-9-]+)(?:\|([^}]*))?\}|==([^=]+)==/g;
+  const glossOf = (term) => list(data.glossary).find((g) => g && isText(g.term) && isText(g.plain) && g.term.toLowerCase() === String(term).toLowerCase());
+  let richSeen = new Set();                       // glossary terms already explained on this screen
+  const richScreen = () => { richSeen = new Set(); };
+  function termNode(text, g) {
+    if (!g || richSeen.has(g.term.toLowerCase())) return document.createTextNode(text);
+    richSeen.add(g.term.toLowerCase());
+    const def = h('span', { class: 'gldef', hidden: true, role: 'note', text: ` ${g.plain}.` });
+    const btn = h('button', { type: 'button', class: 'term', 'aria-expanded': 'false', onclick: () => { const open = def.hidden; def.hidden = !open; btn.setAttribute('aria-expanded', String(open)); } }, text);
+    const wrap = h('span', { class: 'termwrap' }, btn, def);
+    return wrap;
+  }
+  function cellNode(id, words) {
+    const c = cellOf(id);
+    const text = isText(words) ? words : (c && (c.plain || label(c))) || id;
+    return h('strong', { class: 'cellname', style: c ? `--c:${colourOf(c)}` : null }, text);
+  }
+  // one string of marked-up copy -> DOM nodes
+  function richParse(str) {
+    const out = [];
+    let last = 0; let m;
+    RICH.lastIndex = 0;
+    while ((m = RICH.exec(str)) !== null) {
+      if (m.index > last) out.push(str.slice(last, m.index));
+      if (m[1] !== undefined) out.push(h('strong', {}, m[1]));
+      else if (m[2] !== undefined) out.push(termNode(m[2], glossOf(m[2])));
+      else if (m[3] !== undefined) out.push(cellNode(m[3], m[4]));
+      else if (m[5] !== undefined) out.push(h('mark', { class: 'marker' }, m[5]));
+      last = m.index + m[0].length;
+    }
+    if (last < str.length) out.push(str.slice(last));
+    return out;
+  }
+  // tokens first ({{donorTotal}}), then the inline syntax, then any glossary term that has not been explained on this screen yet
+  function richNodes(template, vars) {
+    return fillNodes(template, vars).flatMap((part) => (typeof part === 'string' ? richParse(part).flatMap((p) => (typeof p === 'string' ? autoTerms(p) : [p])) : [part]));
+  }
+  function autoTerms(str) {
+    const terms = list(data.glossary).filter((g) => g && isText(g.term) && g.term !== 'PLACEHOLDER' && isText(g.plain) && !richSeen.has(g.term.toLowerCase())).sort((a, b) => b.term.length - a.term.length);
+    if (!terms.length) return [str];
+    const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp('\\b(' + terms.map((g) => esc(g.term)).join('|') + ')\\b', 'i');
+    const out = [];
+    let rest = str;
+    for (;;) {
+      const m = re.exec(rest);
+      if (!m) { out.push(rest); break; }
+      const g = glossOf(m[1]);
+      out.push(rest.slice(0, m.index));
+      out.push(g && !richSeen.has(g.term.toLowerCase()) ? termNode(m[1], g) : m[1]);
+      rest = rest.slice(m.index + m[1].length);
+    }
+    return out;
+  }
+  // a numbered square in the dot-matrix face with a mono label: used where a panel has several things to read in order
+  window.__rich = (t, v) => richNodes(t, v);   // read by the checks
+  const stepMark = (n, name) => h('p', { class: 'smark' }, h('span', { class: 'sq' }, dm(String(n))), h('span', { class: 'label', text: name || '' }));
 
   /* ---------- data access ---------- */
 
@@ -274,7 +334,7 @@
     const m = { l: narrow ? 44 : 56, r: 14, t: 52, b: ends.length === 2 ? 92 + (subs ? 18 : 0) : 94 + (subs ? 24 : 0) };
     const H = (narrow ? 300 : 360) + m.b - 70;
     const cream = css('--cream', '#FBE9CF');
-    const muted = css('--muted', '#A8A29A');
+    const muted = css('--muted', '#B2ABA0');
     const line = css('--line', '#6B6B70');
     const lo = css('--peri', '#8F92E6');
     const hi = css('--coral', '#F28B74');
@@ -426,7 +486,7 @@
     g.scale(2, 2);
     const bg = css('--bg', '#0E0E10');
     const cream = css('--cream', '#FBE9CF');
-    const muted = css('--muted', '#A8A29A');
+    const muted = css('--muted', '#B2ABA0');
     const coral = css('--coral', '#F28B74');
     g.fillStyle = bg; g.fillRect(0, 0, Wc, Hc);
     const glow = g.createRadialGradient(Wc / 2, 0, 0, Wc / 2, 0, Wc * 0.7);
@@ -1310,7 +1370,7 @@
   const icon = (name) => { const svg = s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' }); svg.append(s('path', { d: ICON[name], fill: 'currentColor' })); return svg; };
 
   function dataScene() {
-    const cream = css('--cream', '#FBE9CF'), coral = css('--coral', '#F28B74'), peri = css('--peri', '#8F92E6'), muted = css('--muted', '#A8A29A'), line = css('--line', '#6B6B70');
+    const cream = css('--cream', '#FBE9CF'), coral = css('--coral', '#F28B74'), peri = css('--peri', '#8F92E6'), muted = css('--muted', '#B2ABA0'), line = css('--line', '#6B6B70');
     const svg = s('svg', { class: 'dscene', viewBox: '0 0 480 300', role: 'img' });
     const stroke = (el, o, w) => { el.setAttribute('fill', 'none'); el.setAttribute('stroke', cream); el.setAttribute('stroke-opacity', o); el.setAttribute('stroke-width', w); el.setAttribute('stroke-linecap', 'round'); el.setAttribute('stroke-linejoin', 'round'); return el; };
     // the brain, in its own coordinates (260 x 220), drawn at (150, 34)
@@ -1677,7 +1737,7 @@
   }
   function gfxSmudge(it) {
     const { svg, clusters } = clusterField(it, list(data.cellTypes));
-    const grey = css('--muted', '#A8A29A');
+    const grey = css('--muted', '#B2ABA0');
     const defs = s('defs'); const filt = s('filter', { id: 'smudge', x: '-40%', y: '-40%', width: '180%', height: '180%' });
     const blur = s('feGaussianBlur', { stdDeviation: 0 }); filt.append(blur); defs.append(filt); svg.prepend(defs);
     const field = s('g', { filter: 'url(#smudge)' });
@@ -1721,6 +1781,7 @@
     const knotAnim = [];
 
     items.forEach((it, i) => {
+      richScreen();
       const g = (gfxOf[i] || gfxCells)(it);
       const knot = it.knot;
       const kid = `knot-${i}`;
@@ -1734,7 +1795,7 @@
       const el = h('div', { class: 'screen', 'data-i': String(i) },
         h('div', { class: 'itext' },
           h('h3', { class: 'sech', tabindex: '-1' }, it.headline),
-          h('p', { class: 'ibody' }, it.body)),
+          h('p', { class: 'ibody' }, richNodes(it.body))),
         h('div', { class: 'gfxwrap' }, knot && h('div', { class: 'knotrow' }, btn), h('div', { class: 'gfxbox' }, g.el)),
         h('div', { class: 'inext' }, next),
         panel);
@@ -1966,7 +2027,7 @@
     const base = views[0];
     const groups = base.Q.groups.map((g) => g.name);
     const cellCol = colourOf(base.cell);
-    const cream = css('--cream', '#FBE9CF'), coral = css('--coral', '#F28B74'), muted = css('--muted', '#A8A29A');
+    const cream = css('--cream', '#FBE9CF'), coral = css('--coral', '#F28B74'), muted = css('--muted', '#B2ABA0');
     const root = h('div', { class: 'dplotwrap' });
     const svg = s('svg', { class: 'dplot', role: 'group', tabindex: '0', 'aria-label': questionText(base.Q) });
     const defs = s('defs');
@@ -2172,6 +2233,7 @@
         requestAnimationFrame(() => { const strip = ruleBtns[i] && ruleBtns[i].parentElement; if (strip && strip.scrollWidth > strip.clientWidth) { const sb = strip.getBoundingClientRect(), bb = ruleBtns[i].getBoundingClientRect(); const left = bb.left - sb.left + strip.scrollLeft - (strip.clientWidth - bb.width) / 2; strip.scrollTo({ left: Math.max(0, left), behavior: still() ? 'auto' : 'smooth' }); } });
         rhead.replaceChildren(dm(pad2(i + 1), 'rnum'), h('span', { class: 'rstep', text: names[i] }));
         (ctx.cache.pipeTimers || []).forEach(clearTimeout); ctx.cache.pipeTimers = [];
+        richScreen();
         ctx.wantStrip = false;
         const r = (LABSTEP[i] || labStub)(ctx, i);
         vis.replaceChildren(r.vis);
@@ -2210,27 +2272,9 @@
   }
 
   /* ---------- glossary terms inside lab text: a dotted underline that opens a one-line definition on tap or focus ---------- */
-  function glossNodes(text, vars) {
-    const filled = fill(text, vars);
-    const terms = list(data.glossary).filter((g) => g && isText(g.term) && g.term !== 'PLACEHOLDER' && isText(g.plain)).sort((a, b) => b.term.length - a.term.length);
-    if (!terms.length) return [filled];
-    const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const re = new RegExp('\\b(' + terms.map((g) => esc(g.term)).join('|') + ')\\b', 'i');
-    const out = [];
-    let rest = filled;
-    for (;;) {
-      const m = re.exec(rest);
-      if (!m) { out.push(rest); break; }
-      const g = terms.find((t) => t.term.toLowerCase() === m[1].toLowerCase());
-      out.push(rest.slice(0, m.index));
-      const def = h('span', { class: 'gldef', hidden: true, role: 'note', text: ` ${g.plain}.` });
-      const btn = h('button', { type: 'button', class: 'gl', 'aria-expanded': 'false', onclick: () => { const open = def.hidden; def.hidden = !open; btn.setAttribute('aria-expanded', String(open)); } }, m[1]);
-      out.push(btn, def);
-      rest = rest.slice(m.index + m[1].length);
-    }
-    return out;
-  }
-  const labBlock = (name, kids) => h('div', { class: 'rblock' }, monoLabel(name, 'p'), kids);
+  const glossNodes = (text, vars) => richNodes(text, vars);
+  // a block of reading in a lab step: a step marker where the blocks are read in order, otherwise a mono label
+  const labBlock = (name, kids, n) => h('div', { class: 'rblock' }, isNum(n) ? stepMark(n, name) : monoLabel(name, 'p'), kids);
 
   /* ---------- step 01: the cell type in context, drawn once on the monochrome grid ---------- */
   function drawIn(paths, step) {   // lines draw themselves in, one after another
@@ -2241,7 +2285,7 @@
     };
   }
   function introVisual(cs) {
-    const cream = css('--cream', '#FBE9CF'), muted = css('--muted', '#A8A29A');
+    const cream = css('--cream', '#FBE9CF'), muted = css('--muted', '#B2ABA0');
     const cell = cellOf(list(cs.views)[0].cellType), col = colourOf(cell);
     const svg = s('svg', { class: 'vdiagram', viewBox: '0 0 600 480', preserveAspectRatio: 'xMidYMid meet', role: 'img', 'aria-label': cs.plainTitle });
     const grid = s('g');
@@ -2303,7 +2347,7 @@
     const I = cs.intro;
     return {
       vis: ctx.cache.intro.el, after,
-      read: [labBlock(ui.intro.background, h('p', {}, glossNodes(I.background, vars))), labBlock(ui.intro.known, h('p', {}, glossNodes(I.known, vars))), labBlock(ui.intro.gap, h('p', {}, glossNodes(I.gap, vars)))],
+      read: [labBlock(ui.intro.background, h('p', {}, richNodes(I.background, vars)), 1), labBlock(ui.intro.known, h('p', {}, richNodes(I.known, vars)), 2), labBlock(ui.intro.gap, h('p', {}, richNodes(I.gap, vars)), 3)],
       pill: { label: ui.pills.setAim, onclick: () => ctx.next() },
     };
   };
@@ -2316,7 +2360,7 @@
     const nullLine = h('p', { class: 'soft' });
     const warn = h('p', { class: 'lockwarn', role: 'alert', hidden: true, text: L.lockWarning });
     const refresh = () => {
-      hypLine.replaceChildren(...(st.hyp ? fillNodes(cs.aims.h1[st.hyp], vars) : []));
+      hypLine.replaceChildren(...(st.hyp ? richNodes(cs.aims.h1[st.hyp], vars) : []));
       nullLine.textContent = st.hyp === 'same' ? L.predictingNull : '';
       if (ctx.pillEl) ctx.pillEl.classList.toggle('dim', !st.hyp && !st.locked);
     };
@@ -2329,9 +2373,9 @@
     return {
       vis: ctx.plotPanel, after,
       read: [
-        labBlock(ui.aims.aim, h('p', {}, fillNodes(cs.aims.aim, vars))),
-        labBlock(ui.aims.h0, [h('p', {}, fillNodes(cs.aims.h0, vars)), h('p', { class: 'soft' }, L.h0Explainer)]),
-        labBlock(ui.aims.h1, [h('p', {}, fillNodes(cs.aims.question, vars)), seg.el, hypLine, nullLine, warn, st.locked ? h('p', { class: 'soft' }, L.lockedNote) : null]),
+        labBlock(ui.aims.aim, h('p', {}, richNodes(cs.aims.aim, vars)), 1),
+        labBlock(ui.aims.h0, [h('p', {}, richNodes(cs.aims.h0, vars)), h('p', { class: 'soft' }, L.h0Explainer)], 2),
+        labBlock(ui.aims.h1, [h('p', {}, richNodes(cs.aims.question, vars)), seg.el, hypLine, nullLine, warn, st.locked ? h('p', { class: 'soft' }, L.lockedNote) : null], 3),
       ],
       pill: {
         label: ui.pills.lock, dim: !st.hyp && !st.locked,
@@ -2343,7 +2387,7 @@
   /* ---------- step 03: who was studied, what was measured, how it is compared. A pipeline builds as the student reads. ---------- */
   function methodsPipeline(ctx) {
     const { cs } = ctx, S = ctx.S, ui = LUI().methods;
-    const cream = css('--cream', '#FBE9CF'), muted = css('--muted', '#A8A29A');
+    const cream = css('--cream', '#FBE9CF'), muted = css('--muted', '#B2ABA0');
     const cell = S.cell, col = colourOf(cell);
     // drawn in an 830 x 510 box so it fills the visual panel's width and about 60% of its height
     const svg = s('svg', { class: 'vpipe', viewBox: '0 0 830 510', preserveAspectRatio: 'xMidYMid meet', role: 'img', 'aria-label': (ui.pipeline || []).join(', ') });
@@ -2422,7 +2466,7 @@
     if (!ctx.cache.pipe) ctx.cache.pipe = methodsPipeline(ctx);
     const M = cs.methods, ck = M.check;
     const keys = ['participants', 'tissue', 'measure', 'analysis'];
-    const blocks = keys.map((k) => { const b = labBlock(ui.methods[k], h('p', {}, glossNodes(M[k], vars))); b.classList.add('reveal'); return b; });
+    const blocks = keys.map((k, i) => { const b = labBlock(ui.methods[k], h('p', {}, richNodes(M[k], vars)), i + 1); b.classList.add('reveal'); return b; });
     const feedback = h('p', { class: 'mfeed', 'aria-live': 'polite' });
     const showFeed = () => { const ok = st.methodsPick === ck.correct; feedback.textContent = st.methodsPick ? (ok ? ck.right : ck.wrong) : ''; feedback.classList.toggle('good', ok); };
     const seg = segmented({
@@ -2461,9 +2505,9 @@
     const vars = ctx.vars(st.hyp, S);
     const V = (L.verdicts || {})[key] || {};
     const verdict = h('div', { class: 'rblock reveal verdict' },
-      h('p', { class: 'vline1' }, V.decision), h('p', {}, fillNodes(V.body, vars)),
-      key === 'notSupported' && S.p < 0.1 ? h('p', {}, fillNodes(L.verdicts.notSupportedTrend, vars)) : null);
-    const caption = h('div', { class: 'vcap' }, h('p', {}, fillNodes(cs.results.look, vars)), h('p', {}, fillNodes(cs.results.shows, vars)));
+      h('p', { class: 'vline1' }, h('mark', { class: 'marker' }, V.decision)), h('p', {}, richNodes(V.body, vars)),
+      key === 'notSupported' && S.p < 0.1 ? h('p', {}, richNodes(L.verdicts.notSupportedTrend, vars)) : null);
+    const caption = h('div', { class: 'vcap' }, h('p', {}, richNodes(cs.results.look, vars)), h('p', {}, richNodes(cs.results.shows, vars)));
     // CHECK: try to break the result
     const checkOut = h('div', { class: 'chkout', 'aria-live': 'polite' });
     const flickTimers = [];
@@ -2478,7 +2522,7 @@
         plot.colourBy(null);
         const R = labResample(cs, V2), v2 = ctx.vars(st.second ? null : st.hyp, V2);
         const fig = dm('', 'rsfig');
-        const line = h('div', { class: 'rsline' }, h('p', {}, fillNodes(L.resample, v2)), h('p', { class: 'soft' }, L.resampleExplain));
+        const line = h('div', { class: 'rsline' }, h('p', {}, richNodes(L.resample, v2)), h('p', { class: 'soft' }, L.resampleExplain));
         const sign = (x) => (x > 0 ? '+' : x < 0 ? '-' : '') + num(Math.abs(x), V2.dec + 1);
         if (still()) { checkOut.append(line); return; }
         line.hidden = true;
@@ -2500,7 +2544,7 @@
     }
     const chk = segmented({ label: ui.check.label, name: 'chk', value: st.check || 'none', options: ['none', 'age', 'sex', 'apoe', 'resample'].map((id) => ({ id, label: ui.check[id] })), onChange: (id) => renderCheck(id) });
     const expl = h('div', { class: 'rblock reveal expl', hidden: true });
-    const buildExpl = () => { const v2 = ctx.vars(null, S2); expl.replaceChildren(monoLabel(L.exploratoryLabel, 'p'), h('p', {}, fillNodes(cs.results.exploratory, v2)), h('p', {}, fillNodes(cs.results.exploratoryShows, v2))); expl.hidden = false; expl.classList.add('in'); };
+    const buildExpl = () => { const v2 = ctx.vars(null, S2); expl.replaceChildren(monoLabel(L.exploratoryLabel, 'p'), h('p', {}, richNodes(cs.results.exploratory, v2)), h('p', {}, richNodes(cs.results.exploratoryShows, v2))); expl.hidden = false; expl.classList.add('in'); };
     function showSecond(animate) {
       ctx.ind.set(null, S2.trendKey); plot.setView(1, animate); strip.update(S2, animate); buildExpl(); caption.hidden = true;   // the caption describes the first gene; the exploratory text takes over
       if (ctx.pillEl) ctx.pillEl.textContent = ui.pills.discuss;
@@ -2551,7 +2595,7 @@
       show();
       return seg.el;
     }));
-    const conclusion = labBlock(ui.discussion.conclusion, [claim, Object.values(feeds).map((f) => f.feed)]);
+    const conclusion = labBlock(ui.discussion.conclusion, [claim, Object.values(feeds).map((f) => f.feed)], 1);
     // limitations: select the ones that apply; Check marks each with its reason (no score)
     const lim = D.limits, sel = new Set(list(st.limits.sel));
     const limEls = lim.options.map((o, i) => {
@@ -2564,11 +2608,11 @@
     if (st.limits.checked) mark();
     const checkLink = link(ui.discussion.checkButton, () => { st.limits.checked = true; ctx.save(); mark(); checkLink.disabled = true; }, { 'data-k': 'limcheck' });
     if (st.limits.checked) checkLink.disabled = true;
-    const limits = labBlock(ui.discussion.limitations, [h('div', { class: 'lims' }, limEls.map((x) => x.btn)), checkLink]);
+    const limits = labBlock(ui.discussion.limitations, [h('div', { class: 'lims' }, limEls.map((x) => x.btn)), checkLink], 2);
     // the published study
-    const published = labBlock(ui.discussion.published, [h('p', {}, fillNodes(D.published, vars)), h('p', {}, linkOut(D.publishedUrl, D.publishedUrl)), h('p', { class: 'soft' }, L.teachingNote)]);
+    const published = labBlock(ui.discussion.published, [h('p', {}, richNodes(D.published, vars)), h('p', {}, linkOut(D.publishedUrl, D.publishedUrl)), h('p', { class: 'soft' }, L.teachingNote)], 3);
     // next question: opens Solo explore with the dials set for it
-    const nextQ = labBlock(ui.discussion.next, h('p', {}, link(D.next, () => { state.sandbox = Object.assign({}, D.nextPreset); state.snapshotMade = false; go('explore'); }, { 'data-k': 'nextq' })));
+    const nextQ = labBlock(ui.discussion.next, h('p', {}, link(D.next, () => { state.sandbox = Object.assign({}, D.nextPreset); state.snapshotMade = false; go('explore'); }, { 'data-k': 'nextq' })), 4);
     // the abstract: four sentences assembled from what the student did and the real numbers
     const text = labAbstract(ctx);
     const flash = (btn) => { const t = tickSvg(); btn.append(t); setTimeout(() => t.remove(), 1600); };

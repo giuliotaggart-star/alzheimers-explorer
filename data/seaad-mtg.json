@@ -1322,37 +1322,43 @@
    "id": "sst",
    "label": "Sst",
    "plainLabel": "GABA inhibitory neurons",
-   "colour": "#FBE9CF"
+   "colour": "#FBE9CF",
+   "plain": "Sst neurons"
   },
   {
    "id": "microglia-pvm",
    "label": "Microglia-PVM",
    "plainLabel": "Brain immune cells",
-   "colour": "#F28B74"
+   "colour": "#F28B74",
+   "plain": "microglia"
   },
   {
    "id": "oligodendrocyte",
    "label": "Oligodendrocyte",
    "plainLabel": "Myelin-producing cells",
-   "colour": "#8F92E6"
+   "colour": "#8F92E6",
+   "plain": "oligodendrocytes"
   },
   {
    "id": "astrocyte",
    "label": "Astrocyte",
    "plainLabel": "Support cells (astrocytes)",
-   "colour": "#E9A3A0"
+   "colour": "#E9A3A0",
+   "plain": "astrocytes"
   },
   {
    "id": "l2-3-it",
    "label": "L2/3 IT",
    "plainLabel": "Upper-layer excitatory neurons",
-   "colour": "#C9C2F2"
+   "colour": "#C9C2F2",
+   "plain": "L2/3 neurons"
   },
   {
    "id": "l5-it",
    "label": "L5 IT",
    "plainLabel": "Deep-layer excitatory neurons",
-   "colour": "#D9B98C"
+   "colour": "#D9B98C",
+   "plain": "L5 neurons"
   }
  ],
  "metrics": [

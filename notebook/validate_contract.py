@@ -236,6 +236,7 @@ def check(doc):
     check_video(doc, errors, warnings)
     check_explain(doc, errors, warnings)
     check_lab(doc, errors, warnings)
+    check_rich(doc, errors, warnings)
     check_glossary(doc, errors, warnings)
 
     placeholders = 0
@@ -266,6 +267,48 @@ def check(doc):
     if not (is_num(mdp) and mdp >= 5):
         errors.append("lab.minDonorsPerGroup must be a number, 5 or more (the fewest donors a group may have before an effect size is shown)")
     return errors, warnings
+
+
+RICH = re.compile(r"\*\*([^*]+)\*\*|\[\[([^\]]+)\]\]|\{cell:([a-z0-9-]+)(?:\|([^}]*))?\}|==([^=]+)==")
+
+
+def check_rich(doc, errors, warnings):
+    """The inline syntax in copy: **strong**, [[glossary term]], {cell:id} or {cell:id|words}, ==marker== (one per screen)."""
+    terms = {str(g.get("term", "")).lower() for g in doc.get("glossary") or [] if is_text(g.get("term"))}
+    cells = {c.get("id") for c in doc.get("cellTypes") or []}
+    for c in doc.get("cellTypes") or []:
+        if not is_text(c.get("plain")):
+            errors.append(f"cellTypes.{c.get('id')}.plain is missing: {{cell:{c.get('id')}}} needs the words to show")
+    # a screen is one thing a student sees at once: an insight, a poll statement, one step of one investigation, a page section
+    steps = ("intro", "aims", "methods", "results", "discussion", "abstract")
+
+    def screen_of(path):
+        parts = path.replace("]", "].").split(".")
+        key = parts[0]
+        for q in parts[1:]:
+            if not q:
+                continue
+            if "[" in key:
+                return key + ("." + q if q in steps else "")
+            key += "." + q
+        return key
+
+    screens = {}
+    for path, text in strings(doc):
+        for m in RICH.finditer(text):
+            if m.group(2) is not None and m.group(2).lower() not in terms:
+                errors.append(f"{path}: [[{m.group(2)}]] is not a glossary term")
+            if m.group(3) is not None and m.group(3) not in cells:
+                errors.append(f"{path}: {{cell:{m.group(3)}}} is not a cell type id")
+            if m.group(5) is not None:
+                key = screen_of(path)
+                screens.setdefault(key, []).append(path)
+    for key, where in sorted(screens.items()):
+        if len(where) > 1:
+            errors.append(f"{key}: {len(where)} ==marker== highlights ({', '.join(sorted(set(where)))}); at most one sentence per screen may be highlighted")
+    for path, text in strings(doc):
+        if text.count("**") % 2 or text.count("[[") != text.count("]]") or text.count("==") % 2:
+            errors.append(f"{path}: unclosed inline mark (**strong**, [[term]] or ==marker==)")
 
 
 def check_video(doc, errors, warnings):

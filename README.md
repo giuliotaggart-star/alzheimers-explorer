@@ -24,6 +24,17 @@ The other pages: `#prize`, `#ucas`, `#teachers`.
 
 **Chapter openers.** Every main section starts with a full-width opener: a mono kicker, the part title in the display face fitted to 88% of the content width (the same fit-to-width code as UNRAVEL), and one line under it. Their wording is `sections[].kicker`, `.title` and `.line`. The openers also name the parts in the Sections menu in the top bar.
 
+**Guided text.** Body text is `--body` (cream at 80% over the card: 10.1:1 on the page, 9.1:1 on a card). Colour and weight lead the eye, and copy in the data file marks that with a tiny inline syntax the renderer turns into elements and the checker validates:
+
+| Write | You get |
+|---|---|
+| `**words**` | strong: full cream, weight 700. Use it for the one phrase per sentence that carries the point, and for every key number in running text |
+| `[[Braak stage]]` | a key term: periwinkle with a dotted underline, which opens a one-line definition on tap or focus. Only the first use on a screen is marked; the term must be in `glossary` |
+| `{cell:sst}` | that cell type's plain name (`cellTypes[].plain`) in bold, in its own colour. `{cell:sst\|Inhibitory neurons}` shows different words in the same colour |
+| `==words==` | the marker highlight: cream on coral at 18%. At most one sentence per screen, for the sentence a student must not miss |
+
+Everything else is literal text. Where a panel has several things to read in order, each block starts with a small numbered square (a dot-matrix digit in a 1px coral box) and a mono label. Coral is the colour of the control to press next, and now also marker highlights and step-number boxes, and nothing else.
+
 **Language split.** The name, hero, poll and pivot say *dementia*. From the pivot on, *Alzheimer's* is the disease in the data. The only place the lab says *dementia* is the cognitive-status labels. The checker enforces it.
 
 **Look (Build Spec v5).** Dark only. Eight colour tokens in `assets/app.css` (`--bg`, `--card`, `--cream`, `--muted`, `--coral`, `--peri`, `--rose`, `--line`), plus `--lilac` and `--sand` for the fifth and sixth cell types. Colour arrives as glow in the page background only, never inside a card. Three faces, all self-hosted: Bagel Fat One (title, section titles, big numbers), Plus Jakarta Sans (body), DM Mono (labels). One card style, used everywhere (flat `--card` fill, 20px radius, 1px border at 8% cream, 28px padding; no glow or gradient inside; label, then heading, then body, then at most one action; never a card inside a card). A choice card shows selection with a 2px cream border. Headline figures are plain text, not cards. Other components: orb, chip, pill button, row of equal choice cards.

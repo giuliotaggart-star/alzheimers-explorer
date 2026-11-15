@@ -13,7 +13,8 @@
   --bg: #17171B;
   --card: #212126;
   --cream: #FBE9CF;
-  --muted: #A8A29A;
+  --body: #CFC1AD;     /* body text: cream at 80% over the card. 10.1:1 on --bg, 9.1:1 on --card */
+  --muted: #B2ABA0;   /* quieter text: 7.9:1 on --bg, 7.0:1 on --card */
   --coral: #F28B74;
   --peri: #8F92E6;
   --rose: #E9A3A0;
@@ -35,7 +36,7 @@
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; background: var(--bg); scroll-snap-type: y proximity; }
 html.no-snap { scroll-snap-type: none; }
-body { margin: 0; min-height: 100svh; background: var(--bg); color: var(--cream); font-family: var(--sans); font-size: 18px; line-height: 1.6; font-weight: 400; overflow-x: hidden; overflow-wrap: break-word; }
+body { margin: 0; min-height: 100svh; background: var(--bg); color: var(--body); font-family: var(--sans); font-size: 18px; line-height: 1.6; font-weight: 400; overflow-x: hidden; overflow-wrap: break-word; }
 /* film grain over everything, so the gradients never band */
 body::after { content: ""; position: fixed; inset: 0; z-index: 90; pointer-events: none; opacity: 0.04;
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='120' height='120' filter='url(%23n)'/></svg>"); }
@@ -363,13 +364,27 @@ body.past-title .topbar, body:not([data-tab="home"]) .topbar { background: linea
 [data-rv="1"] { --rv: 1; }
 [data-rv="2"] { --rv: 2; }
 
+/* ---------- part D: guided text. Colour and weight lead the eye; coral stays the colour of the control to press next, plus markers and step numbers. ---------- */
+p, li, dd, blockquote, .rbody, .lim, .kbody, .kcap, .abstext { color: var(--body); }
+strong, b { color: var(--cream); font-weight: 700; }
+.termwrap { white-space: normal; }
+.term { color: var(--peri); font: inherit; text-decoration: underline dotted; text-underline-offset: 0.25em; text-decoration-thickness: 2px; cursor: help; }
+.term:hover { text-decoration-style: solid; }
+.gldef { color: var(--muted); }
+.cellname { color: var(--c, var(--cream)); font-weight: 700; }
+mark.marker { background: rgb(242 139 116 / 0.18); color: var(--cream); border-radius: 2px; padding: 0 0.15em; }
+.smark { display: flex; align-items: center; gap: 10px; }
+.smark .sq { display: grid; place-items: center; width: 26px; height: 26px; border: 1px solid var(--coral); }
+.smark .sq .dm { font-size: 15px; line-height: 1; }
+.smark .label { color: var(--muted); }
+
 /* ---------- chapter openers (round 2, part C) ---------- */
 .opener { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; min-height: 70vh; padding-top: 12vh; width: 100%; }
 .opener .okick { color: var(--muted); font-size: 13px; }
 .otitle { margin: 0; font-family: var(--display); font-weight: 400; line-height: 0.9; letter-spacing: -0.01em; color: var(--cream); white-space: nowrap; }
 .otitle .oln { display: block; width: max-content; }
 .otitle .ol { display: inline-block; }
-.oline { font-size: 1.5rem; line-height: 1.35; color: rgb(251 233 207 / 0.72); }
+.oline { font-size: 1.5rem; line-height: 1.35; color: var(--body); }
 .sec.rv:not(.in) .opener .ol { opacity: 0; transform: translateY(24px); }
 .sec.rv.in .opener .ol { transition: transform 520ms cubic-bezier(.2,.8,.2,1), opacity 400ms ease; transition-delay: calc(var(--i) * 40ms); }
 .openerwrap { position: relative; z-index: 2; padding: 76px var(--gutter) 0 54px; }
@@ -390,7 +405,7 @@ body.past-title .topbar, body:not([data-tab="home"]) .topbar { background: linea
 .title .l { display: inline-block; color: var(--title); transform: translateY(var(--dy, 0)) rotate(var(--r, 0deg)); animation: drop 600ms var(--ease-bounce) both; animation-delay: calc(var(--i) * 70ms); }
 @keyframes drop { from { opacity: 0; transform: translateY(calc(var(--dy, 0em) - 40px)) rotate(var(--r, 0deg)); } }
 /* the thread: one 3px line under the letters, drawn by script; its tail runs a little way into the next section and fades */
-.titlescreen .tagline { padding-inline: var(--gutter); font-size: 1rem; line-height: 1.5; color: rgb(251 233 207 / 0.72); max-width: 34ch; text-wrap: balance; }
+.titlescreen .tagline { padding-inline: var(--gutter); font-size: 1rem; line-height: 1.5; color: var(--body); max-width: 34ch; text-wrap: balance; }
 @media (min-width: 768px) { .titlescreen .tagline { font-size: 1.25rem; max-width: 60ch; } }
 .titlescreen .act { display: flex; flex-direction: column; align-items: center; }
 
