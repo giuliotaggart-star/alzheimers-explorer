@@ -1252,12 +1252,10 @@
     const want = Math.max(0, Math.round(C.x + 1.92 * u + 16 - br.l));
     if (k.lbl.style.marginLeft !== want + 'px') k.lbl.style.marginLeft = want + 'px';
     Object.assign(k.hit.style, { left: Math.round(C.x - 2.6 * u - br.l) + 'px', top: Math.round(C.y - 3.1 * u - br.t) + 'px', width: Math.round(5 * u) + 'px', height: Math.round(6.2 * u) + 'px' });
-    // the panel: to the right of the bight, its top a little above the knot
-    const dx = 2 * r + 8, sr = pageRect(k.screen);
-    const left = gx + dx + 24, top = C.y + 34;   // below the knot's row, so the button stays visible to tie it again
-    const width = Math.max(200, Math.min(phone ? 999 : 560, sr.r - 16 - left));
-    Object.assign(k.panel.style, { left: Math.round(left - sr.l) + 'px', top: Math.round(top - sr.t) + 'px', width: Math.round(width) + 'px' });
-    const pb = top + k.panel.offsetHeight;
+    // the panel sits in the text column, below the knot: the thread's bight runs down its left edge and under its bottom
+    const dx = 2 * r + 8;
+    const pr = k.panel.classList.contains('open') ? pageRect(k.panel) : null;
+    const pb = pr ? pr.b : C.y + 150;
     const S = KNOT_BODY[0], E = KNOT_BODY[KNOT_BODY.length - 1], P = (x, y) => ({ x: C.x + x * u, y: C.y + y * u });
     const A = P(-5, S[1] - 6.5);
     const closed = [P(-5, S[1] - 3.6), P(-4.35, S[1] - 1.8), P(-3.4, S[1] - 0.5), P(-2.6, S[1] - 0.05), ...KNOT_BODY.map(([x, y]) => P(x, y)), P(-2.6, E[1] + 0.05), P(-3.4, E[1] + 0.5), P(-4.35, E[1] + 1.8), P(-5, E[1] + 3.6), P(-5, E[1] + 6.5)];
@@ -1343,13 +1341,16 @@
     });
   };
   function knotToggle(k, open) {
-    const now = performance.now();
     k.isOpen = open == null ? !k.isOpen : open;
     k.btn.setAttribute('aria-expanded', String(k.isOpen));
-    k.from = k.e; k.to = k.isOpen ? 1 : 0; k.t0 = now; k.dur = k.isOpen ? 900 : 700;
     clearTimeout(k.pt);
-    if (k.isOpen) { if (still()) k.panel.classList.add('open'); else k.pt = setTimeout(() => k.panel.classList.add('open'), 560); }
-    else k.panel.classList.remove('open');
+    // the panel takes its place in the column first, so the thread knows where its bight has to reach
+    k.panel.classList.toggle('open', k.isOpen);
+    if (!still() && k.isOpen) { k.panel.classList.add('veiled'); k.pt = setTimeout(() => k.panel.classList.remove('veiled'), 560); }
+    else k.panel.classList.remove('veiled');
+    htLayout();
+    const now = performance.now();
+    k.from = k.e; k.to = k.isOpen ? 1 : 0; k.t0 = now; k.dur = k.isOpen ? 900 : 700;
     if (still()) { k.e = k.to; k.t0 = 0; htPaint(now); }
     if (k.onToggle) k.onToggle(k.isOpen);
   }
@@ -1644,44 +1645,186 @@
   const settle = (el, ms) => { el.style.transition = `transform ${ms}ms cubic-bezier(.2,.8,.2,1), opacity ${ms}ms ease`; };
 
   // each graphic returns { el, play(), final() }: play() runs once, final() shows the finished picture straight away
-  function gfxCauses(it) {
-    const lab = it.graphic || {};
-    const svg = s('svg', { class: 'gfx', viewBox: '0 0 400 300', role: 'img', 'aria-label': it.alt || '' });
-    const coral = css('--coral', '#F28B74'), cream = css('--cream', '#FBE9CF'), bg = css('--bg', '#17171B');
-    const defs = s('defs');
-    const grad = s('radialGradient', { id: 'causeglow' });
-    grad.append(s('stop', { offset: '0%', 'stop-color': coral, 'stop-opacity': 0.55 }), s('stop', { offset: '100%', 'stop-color': coral, 'stop-opacity': 0 }));
-    defs.append(grad);
-    const whole = s('circle', { cx: 200, cy: 152, r: 138, fill: cream, 'fill-opacity': 0.07, stroke: cream, 'stroke-opacity': 0.25, 'stroke-width': 1.5 });
-    const title = s('text', { x: 200, y: 20, 'text-anchor': 'middle', fill: cream, 'font-size': 13, 'letter-spacing': 2, 'font-family': css('--mono', 'monospace') }, (lab.dementia || '').toUpperCase());
-    const halo = s('circle', { cx: 150, cy: 168, r: 112, fill: 'url(#causeglow)', opacity: 0 });
-    const pieces = [
-      { cx: 150, cy: 168, r: 70, fill: coral, big: true },
-      { cx: 278, cy: 100, r: 30, fill: css('--peri', '#8F92E6') },
-      { cx: 312, cy: 172, r: 24, fill: css('--rose', '#E9A3A0') },
-      { cx: 262, cy: 236, r: 21, fill: css('--lilac', '#C9C2F2') },
-    ].map((p) => {
-      const g = s('g', { class: 'piece' });
-      g.append(s('circle', { cx: p.cx, cy: p.cy, r: p.r, fill: p.fill }));
-      if (p.big && lab.alzheimers) {
-        const words = String(lab.alzheimers).split(' ');
-        const t = s('text', { x: p.cx, y: p.cy - (words.length - 1) * 8 + 5, 'text-anchor': 'middle', fill: bg, 'font-size': 15, 'font-weight': 700 });
-        words.forEach((w, i) => t.append(s('tspan', { x: p.cx, dy: i ? 18 : 0 }, w)));
-        g.append(t);
+  /* ---------- Part 2 drawings (round 2, part B). Every shape that appears carries a visible label. ---------- */
+  const gfxSvg = (it, vb) => s('svg', { class: 'gfx', viewBox: vb, preserveAspectRatio: 'xMidYMid meet', role: 'img', 'aria-label': it.alt || '' });
+  const gfxText = (x, y, str, o) => s('text', Object.assign({ x, y, fill: css('--cream', '#FBE9CF'), 'font-size': 15, 'font-family': css('--sans', 'sans-serif') }, o || {}), str);
+  const gfxMono = (x, y, str, o) => s('text', Object.assign({ x, y, fill: css('--muted', '#B2ABA0'), 'font-size': 12, 'letter-spacing': 1.2, 'font-family': css('--mono', 'monospace') }, o || {}), String(str).toUpperCase());
+
+  /* Screen 1: one ring labelled outside, four labelled discs inside; tapping a disc shows its line under the ring. */
+  function gfxSymptoms(it) {
+    const g0 = it.graphic || {}, cream = css('--cream', '#FBE9CF'), coral = css('--coral', '#F28B74');
+    const svg = gfxSvg(it, '0 0 640 520');
+    const CX = 330, CY = 290, R = 196;
+    // the ring's label sits outside, top left, joined by a short leader line
+    svg.append(s('path', { d: `M150 96 L150 118 L${CX - R * 0.78} ${CY - R * 0.74}`, fill: 'none', stroke: cream, 'stroke-opacity': 0.6, 'stroke-width': 1.5 }));
+    svg.append(gfxText(150, 86, g0.ringLabel, { 'font-size': 16, 'font-weight': 600 }));
+    svg.append(s('circle', { cx: CX, cy: CY, r: R, fill: 'none', stroke: cream, 'stroke-opacity': 0.55, 'stroke-width': 2 }));
+    const strip = h('p', { class: 'discline', 'aria-live': 'polite' });
+    const at = [{ x: CX - 66, y: CY + 8, r: 96, big: true }, { x: CX + 96, y: CY - 92, r: 52 }, { x: CX + 112, y: CY + 56, r: 46 }, { x: CX - 6, y: CY + 134, r: 40 }];
+    const discs = list(g0.discs).slice(0, 4).map((d, i) => {
+      const p = at[i] || at[3];
+      const grp = s('g', { class: 'disc', tabindex: '0', role: 'button', 'aria-label': `${d.name}. ${d.line}` });
+      grp.append(s('circle', { cx: p.x, cy: p.y, r: p.r, fill: p.big ? coral : cream, 'fill-opacity': p.big ? 0.42 : 0.1, stroke: p.big ? coral : cream, 'stroke-opacity': p.big ? 1 : 0.5, 'stroke-width': 2 }));
+      // the name goes inside the disc if it fits, otherwise on a short leader beside it
+      const words = String(d.name).split(' ');
+      if (p.r >= 60) {
+        const t = s('text', { x: p.x, y: p.y - (words.length - 1) * 9 + 5, 'text-anchor': 'middle', fill: cream, 'font-size': 16, 'font-weight': 600, 'font-family': css('--sans', 'sans-serif') });
+        words.forEach((w, k) => t.append(s('tspan', { x: p.x, dy: k ? 19 : 0 }, w)));
+        grp.append(t);
+      } else {
+        const right = p.x >= CX, lx = right ? p.x + p.r + 10 : p.x - p.r - 10;
+        const t = s('text', { x: lx, y: p.y - (words.length - 1) * 8 + 4, 'text-anchor': right ? 'start' : 'end', fill: cream, 'font-size': 14, 'font-family': css('--sans', 'sans-serif') });
+        words.forEach((w, k) => t.append(s('tspan', { x: lx, dy: k ? 17 : 0 }, w)));
+        grp.append(t);
       }
-      return Object.assign(p, { g });
+      const pick = () => { discs.forEach((x) => x.grp.classList.toggle('on', x.grp === grp)); strip.replaceChildren(h('strong', { text: d.name + ': ' }), d.line); };
+      grp.addEventListener('click', pick);
+      grp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pick(); } });
+      svg.append(grp);
+      return { grp, d };
     });
-    svg.append(defs, whole, title, halo, ...pieces.map((p) => p.g));
-    const home = (p) => `translate(${200 - p.cx}px, ${152 - p.cy}px) scale(0.3)`;
-    const show = (on, ms) => {
-      pieces.forEach((p, i) => { p.g.style.transformBox = 'fill-box'; p.g.style.transformOrigin = 'center'; settle(p.g, ms); p.g.style.transitionDelay = on ? `${i * 90}ms` : '0ms'; p.g.style.transform = on ? 'none' : home(p); p.g.style.opacity = on ? 1 : 0; });
-      halo.style.transition = `opacity ${ms}ms ease ${on ? ms * 0.7 : 0}ms`; halo.style.opacity = on ? 1 : 0;
-    };
-    show(false, 0);
-    return { el: svg, play: () => requestAnimationFrame(() => requestAnimationFrame(() => show(true, 1100))), final: () => show(true, 0) };
+    svg.append(gfxMono(CX, CY + R + 30, g0.note, { 'text-anchor': 'middle' }));
+    const wrap = h('div', { class: 'gstack' }, svg, strip);
+    const anim = discs.map(({ grp }) => grp);
+    const set = (on, ms) => anim.forEach((e, i) => { e.style.transformBox = 'fill-box'; e.style.transformOrigin = 'center'; e.style.transition = ms ? `transform 600ms cubic-bezier(.2,.8,.2,1) ${i * 110}ms, opacity 400ms ease ${i * 110}ms` : 'none'; e.style.transform = on ? 'none' : 'scale(0.4)'; e.style.opacity = on ? 1 : 0; });
+    set(false, 0);
+    return { el: wrap, play: () => requestAnimationFrame(() => requestAnimationFrame(() => set(true, 1))), final: () => set(true, 0) };
   }
 
-  // two neurons; plaques in the gap and tangles inside one. opts choose which of the two to draw (the panel shows them one at a time).
+  /* Screen 2: a network of neurons; the four-segment control is the four pathology levels every chart in the lab uses. */
+  function gfxCellsDisease(it) {
+    const g0 = it.graphic || {}, cream = css('--cream', '#FBE9CF'), peri = css('--peri', '#8F92E6'), coral = css('--coral', '#F28B74');
+    const svg = gfxSvg(it, '0 0 640 430');
+    const rnd = seeded(31);
+    const N = 14, nodes = [];
+    for (let i = 0; i < N; i += 1) {
+      const col = i % 5, row = Math.floor(i / 5);
+      nodes.push({ x: 70 + col * 125 + (rnd() - 0.5) * 48, y: 70 + row * 140 + (rnd() - 0.5) * 48 });
+    }
+    const links = [];
+    nodes.forEach((a, i) => nodes.forEach((b, j) => {
+      if (j <= i) return;
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (d < 185) links.push({ a, b, el: s('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: peri, 'stroke-opacity': 0.75, 'stroke-width': 2 }), r: rnd() });
+    }));
+    links.forEach((l) => svg.append(l.el));
+    const cells = nodes.map((p, i) => { const c = s('circle', { cx: p.x, cy: p.y, r: 13, fill: peri, 'fill-opacity': 0.45, stroke: peri, 'stroke-width': 2.5 }); c._r = rnd(); svg.append(c); return c; });
+    // immune cells drift toward the damage as the level rises
+    const immune = [0, 1, 2, 3].map((k) => {
+      const g = s('g', { opacity: 0 });
+      [0, 1, 2, 3, 4].forEach((a) => { const th = a * 1.257; g.append(s('line', { x1: 0, y1: 0, x2: 17 * Math.cos(th), y2: 17 * Math.sin(th), stroke: coral, 'stroke-width': 2, 'stroke-linecap': 'round' })); });
+      g.append(s('circle', { cx: 0, cy: 0, r: 6, fill: coral }));
+      svg.append(g); return g;
+    });
+    // a legend, so neither shape is unlabelled
+    const leg = s('g');
+    leg.append(s('line', { x1: 16, y1: 414, x2: 40, y2: 414, stroke: peri, 'stroke-width': 2.5 }), s('circle', { cx: 28, cy: 414, r: 7, fill: peri, 'fill-opacity': 0.45, stroke: peri, 'stroke-width': 2 }), gfxMono(50, 419, 'Neurons', {}));
+    leg.append(s('circle', { cx: 186, cy: 414, r: 5, fill: coral }), gfxMono(200, 419, 'Immune cells', {}));
+    svg.append(leg);
+    let lv = 0;
+    const paint = (animate) => {
+      const f = lv / 3;
+      links.forEach((l) => { l.el.style.transition = animate ? 'stroke-opacity 600ms ease' : 'none'; l.el.setAttribute('stroke-opacity', (l.r < f * 0.8 ? 0.06 : 0.75)); });
+      cells.forEach((c) => { c.style.transition = animate ? 'opacity 600ms ease' : 'none'; c.style.opacity = c._r < f * 0.55 ? 0.28 : 1; });
+      immune.forEach((g, k) => {
+        const p = nodes[(k * 4 + 2) % nodes.length], sx = p.x + (k % 2 ? 150 : -150), sy = p.y + (k < 2 ? -130 : 130);
+        const on = k < Math.round(f * 4);
+        g.style.transition = animate ? 'transform 700ms cubic-bezier(.2,.8,.2,1), opacity 500ms ease' : 'none';
+        g.style.transform = `translate(${on ? p.x + 26 : sx}px, ${on ? p.y + 20 : sy}px)`;
+        g.style.opacity = on ? 1 : 0;
+      });
+    };
+    const seg = segmented({ name: 'lvl', label: null, aria: (data.groupings.find((x) => x.id === 'adnc') || {}).plainLabel, value: list(g0.levels)[0], options: list(g0.levels).map((x) => ({ id: x, label: x })), onChange: (id) => { lv = list(g0.levels).indexOf(id); paint(true); } });
+    paint(false);
+    return { el: svg, ctrl: seg.el, note: g0.note, play: () => { lv = 0; seg.set(list(g0.levels)[0]); paint(false); }, final: () => paint(false) };
+  }
+
+  /* Screen 3: four labelled groups, each in its chart colour and drawn with its own shape; tapping one shows its job. */
+  function gfxCellGroups(it) {
+    const g0 = it.graphic || {}, cream = css('--cream', '#FBE9CF');
+    const svg = gfxSvg(it, '0 0 640 500');
+    const strip = h('p', { class: 'discline', 'aria-live': 'polite' });
+    const at = [[164, 118], [476, 118], [164, 330], [476, 330]];
+    const groups = list(g0.groups).slice(0, 4).map((gr, i) => {
+      const [cx, cy] = at[i], col = colourOf(cellOf(gr.cellType));
+      const g = s('g', { class: 'cgroup', tabindex: '0', role: 'button', 'aria-label': `${gr.plain}, ${gr.sci}. ${gr.job}` });
+      const hit = s('rect', { x: cx - 150, y: cy - 96, width: 300, height: 196, fill: 'transparent' });
+      const body = s('g');
+      const soma = (x, y, r) => s('circle', { cx: x, cy: y, r, fill: col, 'fill-opacity': 0.5, stroke: col, 'stroke-width': 2.5 });
+      const line = (d, w) => s('path', { d, fill: 'none', stroke: col, 'stroke-width': w || 2.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+      if (gr.cellType === 'l2-3-it') {           // excitatory: long links
+        [[-96, -34], [-96, 28]].forEach(([dx, dy]) => { body.append(line(`M${cx + dx} ${cy + dy} C${cx - 20} ${cy + dy - 18} ${cx + 30} ${cy + dy + 18} ${cx + 98} ${cy + dy}`)); });
+        body.append(soma(cx - 96, cy - 34, 13), soma(cx - 96, cy + 28, 13), soma(cx + 98, cy - 34, 10), soma(cx + 98, cy + 28, 10));
+      } else if (gr.cellType === 'sst') {        // inhibitory: short links ending in a blunt bar
+        [[-58, -30], [-58, 34], [62, 2]].forEach(([dx, dy]) => { body.append(line(`M${cx} ${cy} L${cx + dx * 0.72} ${cy + dy * 0.72}`), line(`M${cx + dx * 0.72 - dy * 0.14} ${cy + dy * 0.72 + dx * 0.14} L${cx + dx * 0.72 + dy * 0.14} ${cy + dy * 0.72 - dx * 0.14}`, 4)); });
+        body.append(soma(cx, cy, 16));
+      } else if (gr.cellType === 'microglia-pvm') {   // immune: branching
+        [0, 1, 2, 3, 4, 5].forEach((k) => { const a = k * 1.047 + 0.3, x = cx + 74 * Math.cos(a), y = cy + 56 * Math.sin(a); body.append(line(`M${cx} ${cy} Q${cx + 40 * Math.cos(a)} ${cy + 24 * Math.sin(a) - 12} ${x} ${y} M${x} ${y} l${12 * Math.cos(a - 0.7)} ${12 * Math.sin(a - 0.7)} M${x} ${y} l${12 * Math.cos(a + 0.7)} ${12 * Math.sin(a + 0.7)}`, 2.2)); });
+        body.append(soma(cx, cy, 13));
+      } else {                                    // support: one wraps a fibre, one is star-shaped
+        body.append(line(`M${cx - 110} ${cy + 36} L${cx + 110} ${cy + 36}`, 3));
+        [-46, 10, 66].forEach((dx) => body.append(s('ellipse', { cx: cx + dx, cy: cy + 36, rx: 20, ry: 11, fill: col, 'fill-opacity': 0.45, stroke: col, 'stroke-width': 2.5 })));
+        [0, 1, 2, 3, 4, 5, 6, 7].forEach((k) => { const a = k * 0.785; body.append(line(`M${cx - 30} ${cy - 34} l${34 * Math.cos(a)} ${26 * Math.sin(a)}`, 2.2)); });
+        body.append(soma(cx - 30, cy - 34, 11));
+      }
+      const t1 = gfxText(cx, cy + 74, gr.plain, { 'text-anchor': 'middle', 'font-size': 16, 'font-weight': 600 });
+      const t2 = gfxMono(cx, cy + 93, gr.sci, { 'text-anchor': 'middle', 'font-size': 11 });
+      g.append(hit, body, t1, t2);
+      const pick = () => { groups.forEach((x) => x.g.classList.toggle('on', x.g === g)); strip.replaceChildren(h('strong', { text: gr.plain + ': ' }), gr.job); };
+      g.addEventListener('click', pick);
+      g.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pick(); } });
+      svg.append(g);
+      return { g, body };
+    });
+    const set = (on, ms) => groups.forEach(({ g }, i) => { g.style.transformBox = 'fill-box'; g.style.transformOrigin = 'center'; g.style.transition = ms ? `transform 650ms cubic-bezier(.2,.8,.2,1) ${i * 130}ms, opacity 450ms ease ${i * 130}ms` : 'none'; g.style.transform = on ? 'none' : 'scale(0.5)'; g.style.opacity = on ? 1 : 0; });
+    set(false, 0);
+    return { el: h('div', { class: 'gstack' }, svg, strip), play: () => requestAnimationFrame(() => requestAnimationFrame(() => set(true, 1))), final: () => set(true, 0) };
+  }
+
+  /* Screen 4: the same cells blurred into one average, or separated into their types. The control switches between the two. */
+  function gfxOneAtATime(it) {
+    const g0 = it.graphic || {}, grey = css('--muted', '#B2ABA0'), cream = css('--cream', '#FBE9CF');
+    const svg = gfxSvg(it, '0 0 640 420');
+    const defs = s('defs'), filt = s('filter', { id: 'smudge2', x: '-40%', y: '-40%', width: '180%', height: '180%' });
+    const blur = s('feGaussianBlur', { stdDeviation: 0 }); filt.append(blur); defs.append(filt); svg.append(defs);
+    const field = s('g', { filter: 'url(#smudge2)' });
+    const rnd = seeded(23);
+    const cells = list(data.cellTypes).slice(0, 4);
+    const centres = [[160, 128], [470, 128], [160, 300], [470, 300]];
+    const clusters = cells.map((c, i) => {
+      const g = s('g'), colour = colourOf(c), dots = [];
+      for (let k = 0; k < 20; k += 1) { const a = rnd() * Math.PI * 2, rr = 52 * Math.sqrt(rnd()); const d = s('circle', { cx: centres[i][0] + rr * Math.cos(a), cy: centres[i][1] + rr * Math.sin(a), r: 6, fill: colour, 'fill-opacity': 0.92 }); dots.push(d); g.append(d); }
+      field.append(g);
+      return { g, dots, colour, cx: centres[i][0], cy: centres[i][1], label: gfxText(centres[i][0], centres[i][1] + 76, label(c), { 'text-anchor': 'middle', 'font-size': 13 }) };
+    });
+    svg.append(field);
+    const labs = s('g'); clusters.forEach((k) => labs.append(k.label)); svg.append(labs);
+    const cap = gfxText(320, 400, '', { 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 600 });
+    svg.append(cap);
+    const frame = (m) => {    // m: 0 = four clear types, 1 = one grey average
+      blur.setAttribute('stdDeviation', (m * 10).toFixed(2));
+      clusters.forEach((k) => {
+        k.g.setAttribute('transform', `translate(${lerp(0, 315 - k.cx, m).toFixed(1)} ${lerp(0, 214 - k.cy, m).toFixed(1)})`);
+        const col = hexMix(k.colour.length === 7 ? k.colour : '#FBE9CF', grey, m);
+        k.dots.forEach((d) => d.setAttribute('fill', col));
+        k.label.style.opacity = 1 - m;
+      });
+      cap.textContent = m > 0.5 ? list(g0.labels)[0] : list(g0.labels)[1];
+      cap.style.opacity = Math.abs(m - 0.5) * 2;
+    };
+    let cur = 1, raf = 0;
+    const to = (target, ms) => {
+      cancelAnimationFrame(raf);
+      if (still() || !ms) { cur = target; frame(cur); return; }
+      const from = cur, t0 = performance.now();
+      const step = (now) => { const t = Math.min(1, (now - t0) / ms); cur = lerp(from, target, easeIO(t)); frame(cur); if (t < 1) raf = requestAnimationFrame(step); };
+      raf = requestAnimationFrame(step);
+    };
+    const seg = segmented({ name: 'view', label: null, aria: list(g0.labels).join(' / '), value: list(g0.controls)[0], options: list(g0.controls).map((x, i) => ({ id: String(i), label: x })), onChange: (id) => to(id === '0' ? 1 : 0, 900) });
+    frame(1);
+    return { el: svg, ctrl: seg.el, play: () => { cur = 1; frame(1); setTimeout(() => to(0, 1200), 900); }, final: () => { cur = 0; frame(0); seg.set('1'); } };
+  }
+
   function neuronScene(alt, opts) {
     const o = opts || { plaque: true, tangle: true };
     const svg = s('svg', { class: 'gfx', viewBox: '0 0 400 300', role: alt ? 'img' : null, 'aria-label': alt || null, 'aria-hidden': alt ? null : 'true' });
@@ -1708,66 +1851,6 @@
     reveal(0, 0);
     return { el: svg, reveal };
   }
-  function gfxProteins(it) {
-    const sc = neuronScene(it.alt, { plaque: true, tangle: true });
-    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-    return { el: sc.el, final: () => sc.reveal(2, 0), play: async () => { await wait(300); sc.reveal(1, 700); await wait(1400); sc.reveal(2, 1400); } };
-  }
-
-  // six clusters of dots, one colour per cell type: the colours come from the same cell-type entries the explore orbs use
-  function clusterField(it, cells) {
-    const svg = s('svg', { class: 'gfx', viewBox: '0 0 400 300', role: 'img', 'aria-label': it.alt || '' });
-    const centres = [[88, 92], [200, 92], [312, 92], [88, 208], [200, 208], [312, 208]];
-    const rnd = seeded(23);
-    const clusters = cells.slice(0, 6).map((c, i) => {
-      const g = s('g', { class: 'cluster', 'data-cell': c.id });
-      const colour = colourOf(c);
-      const dots = [];
-      for (let k = 0; k < 18; k += 1) { const a = rnd() * Math.PI * 2, rr = 38 * Math.sqrt(rnd()); const dot = s('circle', { cx: centres[i][0] + rr * Math.cos(a), cy: centres[i][1] + rr * Math.sin(a), r: 5.2, fill: colour, 'fill-opacity': 0.92 }); dots.push({ dot, x: centres[i][0] + rr * Math.cos(a), y: centres[i][1] + rr * Math.sin(a) }); g.append(dot); }
-      svg.append(g);
-      return { g, dots, c, cx: centres[i][0], cy: centres[i][1], colour };
-    });
-    return { svg, clusters };
-  }
-  function gfxCells(it) {
-    const { svg, clusters } = clusterField(it, list(data.cellTypes));
-    const setAll = (on, ms) => clusters.forEach((k, i) => { k.g.style.transformBox = 'fill-box'; k.g.style.transformOrigin = 'center'; k.g.style.transition = ms ? `transform 700ms cubic-bezier(.2,.8,.2,1) ${i * 140}ms, opacity 700ms ease ${i * 140}ms` : 'none'; k.g.style.transform = on ? 'none' : 'scale(0.3)'; k.g.style.opacity = on ? 1 : 0; });
-    setAll(false, 0);
-    return { el: svg, play: () => requestAnimationFrame(() => requestAnimationFrame(() => setAll(true, 1))), final: () => setAll(true, 0) };
-  }
-  function gfxSmudge(it) {
-    const { svg, clusters } = clusterField(it, list(data.cellTypes));
-    const grey = css('--muted', '#B2ABA0');
-    const defs = s('defs'); const filt = s('filter', { id: 'smudge', x: '-40%', y: '-40%', width: '180%', height: '180%' });
-    const blur = s('feGaussianBlur', { stdDeviation: 0 }); filt.append(blur); defs.append(filt); svg.prepend(defs);
-    const field = s('g', { filter: 'url(#smudge)' });
-    clusters.forEach((k) => field.append(k.g)); svg.append(field);
-    const frame = (m) => {   // m: 0 = six clear clusters, 1 = one grey smudge
-      blur.setAttribute('stdDeviation', (m * 9).toFixed(2));
-      clusters.forEach((k) => {
-        const tx = lerp(0, 200 - k.cx, m), ty = lerp(0, 150 - k.cy, m);
-        k.g.setAttribute('transform', `translate(${tx.toFixed(2)} ${ty.toFixed(2)})`);
-        const col = hexMix(k.colour.length === 7 ? k.colour : '#FBE9CF', grey, m);
-        k.dots.forEach((d) => d.dot.setAttribute('fill', col));
-      });
-    };
-    frame(0);
-    const run = () => {
-      const t0 = performance.now(), T = [900, 1200, 700, 1200];   // wait, blur together, hold, separate again
-      const step = (now) => {
-        let t = now - t0, m = 0;
-        if (t < T[0]) m = 0;
-        else if (t < T[0] + T[1]) m = easeIO((t - T[0]) / T[1]);
-        else if (t < T[0] + T[1] + T[2]) m = 1;
-        else if (t < T[0] + T[1] + T[2] + T[3]) m = 1 - easeIO((t - T[0] - T[1] - T[2]) / T[3]);
-        else { frame(0); return; }
-        frame(m); requestAnimationFrame(step);
-      };
-      requestAnimationFrame(step);
-    };
-    return { el: svg, play: run, final: () => frame(0) };
-  }
-
   const LPV = () => data.pivot || {};
   function secPivot(def, n) {
     const items = list(data.insights);
@@ -1778,12 +1861,12 @@
     KN.reg.length = 0; KN.map.clear();
     const seen = new Set();
     const screens = [];
-    const gfxOf = [gfxCauses, gfxProteins, gfxCells, gfxSmudge];
+    const gfxOf = { symptoms: gfxSymptoms, 'cells-disease': gfxCellsDisease, cells: gfxCellGroups, 'one-at-a-time': gfxOneAtATime };
     const knotAnim = [];
 
     items.forEach((it, i) => {
       richScreen();
-      const g = (gfxOf[i] || gfxCells)(it);
+      const g = (gfxOf[it.id] || gfxCellGroups)(it);
       const knot = it.knot;
       const kid = `knot-${i}`;
       const panel = knot ? h('div', { class: 'card kpanel', id: kid, role: 'region', 'aria-label': knot.title || '' }, knotBody(knot, i)) : null;
@@ -1801,9 +1884,9 @@
           h('h3', { class: 'sech', tabindex: '-1' }, it.headline),
           h('p', { class: 'ibody' }, richNodes(it.body)),
           knot ? h('div', { class: 'knotrow' }, btn) : null,
+          panel,
           h('div', { class: 'inext' }, next)),
-        h('div', { class: 'gfxwrap' }, h('div', { class: 'gfxbox' }, g.el), g.ctrl || null, isText(g.note) ? monoLabel(g.note, 'p', null, { class: 'label gnote' }) : null),
-        panel);
+        h('div', { class: 'gfxwrap' }, h('div', { class: 'gfxbox' }, g.el), g.ctrl || null, isText(g.note) ? monoLabel(g.note, 'p', null, { class: 'label gnote' }) : null));
       el._myth = myth;
       screens.push({ el, g, panel, btn, it, kn: knot ? knotRegister({ btn, hit, lbl, panel, screen: el, onToggle: (open) => { K[i].open = open; el.classList.toggle('knot-open', open); if (open) playKnot(i); } }) : null });
     });

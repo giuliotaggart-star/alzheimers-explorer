@@ -3217,7 +3217,7 @@
    "body": "[[Dementia]] is the name for a set of **symptoms**: memory loss, confusion and trouble with everyday tasks, getting worse over time. It is not a disease in itself. ==Several different brain diseases cause dementia.== **Alzheimer’s disease** is the most common of them.",
    "graphic": {
     "ringLabel": "DEMENTIA: the symptoms",
-    "note": "Not to scale disc lines (shown on tap):",
+    "note": "Not to scale",
     "discs": [
      {
       "name": "Alzheimer’s disease",
@@ -3257,7 +3257,7 @@
    "knot": {
     "label": "Unravel this",
     "title": "What do pathologists actually see?",
-    "body": "Clumps of two proteins that should not be there, called amyloid and tau. The more clumps, and the further they have spread, the higher the pathology level. Every chart in the lab sorts donors by this grade. knot.scenes: reuse the existing plaque scene then the tangle scene, captions:",
+    "body": "Clumps of two proteins that should not be there, called amyloid and tau. The more clumps, and the further they have spread, the higher the pathology level. Every chart in the lab sorts donors by this grade.",
     "steps": [
      {
       "scene": "plaque",
@@ -3275,7 +3275,7 @@
    "id": "cells",
    "myth": "\"The brain is made of one kind of cell.\"",
    "headline": "The brain is not one kind of cell.",
-   "body": "Neurons get the attention, but they are only part of the picture, and they are not all alike. {cell:l2-3-it|Excitatory neurons} **pass signals on**. {cell:sst|Inhibitory neurons} **calm signals down**. {cell:microglia-pvm|Microglia} are the brain’s **immune cells** and clear up damage. Support cells feed neurons and insulate their wiring. ==A disease can hit one type hard and leave its neighbour untouched.== group labels (plain name / scientific name / job shown on tap):",
+   "body": "Neurons get the attention, but they are only part of the picture, and they are not all alike. {cell:l2-3-it|Excitatory neurons} **pass signals on**. {cell:sst|Inhibitory neurons} **calm signals down**. {cell:microglia-pvm|Microglia} are the brain’s **immune cells** and clear up damage. Support cells feed neurons and insulate their wiring. ==A disease can hit one type hard and leave its neighbour untouched.==",
    "graphic": {
     "groups": [
      {

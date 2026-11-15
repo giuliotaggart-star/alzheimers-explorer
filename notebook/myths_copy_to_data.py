@@ -20,6 +20,9 @@ def clean(where, text):
         VERIFY.append((where, t))
     return t.replace("'", "’")
 
+STOP = re.compile(r"^(graphic labels|disc lines|group labels|control labels|knot[.a-z]*|note|next pill|myth|headline|body|steps|line under|brain labels|final pill|heading under)\b", re.I)
+
+
 def block(lines, keys):
     """key: value, with following unindented lines that are not a new key joined on."""
     out, cur = {}, None
@@ -28,7 +31,7 @@ def block(lines, keys):
         m = pat.match(ln)
         if m:
             cur = m.group(1); out[cur] = [m.group(2)]
-        elif cur is not None and ln.strip() and not ln.startswith(("#", "=")) and not re.match(r"^\s{2}\S", ln):
+        elif cur is not None and ln.strip() and not ln.startswith(("#", "=")) and not re.match(r"^\s{2}\S", ln) and not STOP.match(ln):
             out[cur].append(ln)
         elif not ln.strip():
             cur = None
