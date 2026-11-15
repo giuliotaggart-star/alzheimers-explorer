@@ -153,9 +153,17 @@
     if (last < str.length) out.push(str.slice(last));
     return out;
   }
-  // tokens first ({{donorTotal}}), then the inline syntax, then any glossary term that has not been explained on this screen yet
+  // Tokens are filled into one string first, so a mark may wrap a token (**{{donorTotal}} people**); then the inline syntax,
+  // then any glossary term that has not been explained on this screen yet. A token with no value is still shown, highlighted.
+  function badTokens(str) {
+    const out = []; let last = 0;
+    String(str).replace(TOKEN, (whole, name, at) => { if (at > last) out.push(str.slice(last, at)); out.push(h('mark', { class: 'badtoken', text: whole })); last = at + whole.length; return whole; });
+    if (last < str.length) out.push(str.slice(last));
+    return out;
+  }
   function richNodes(template, vars) {
-    return fillNodes(template, vars).flatMap((part) => (typeof part === 'string' ? richParse(part).flatMap((p) => (typeof p === 'string' ? autoTerms(p) : [p])) : [part]));
+    if (!isText(template)) return [];
+    return richParse(fill(template, vars)).flatMap((p) => (typeof p === 'string' ? autoTerms(p).flatMap((q) => (typeof q === 'string' ? badTokens(q) : [q])) : [p]));
   }
   function autoTerms(str) {
     const terms = list(data.glossary).filter((g) => g && isText(g.term) && g.term !== 'PLACEHOLDER' && isText(g.plain) && !richSeen.has(g.term.toLowerCase())).sort((a, b) => b.term.length - a.term.length);
@@ -1370,104 +1378,162 @@
   const ICON = { play: 'M7 4.5v15l12-7.5z', pause: 'M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z' };
   const icon = (name) => { const svg = s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' }); svg.append(s('path', { d: ICON[name], fill: 'currentColor' })); return svg; };
 
+  // The brain, as a left lateral view: points in a 100 x 85 box (x: 0 front, 100 back; y: 0 top), smoothed by the same spline as the thread.
+  const BRAIN = {"CEREBRUM":[[8,34],[10,22],[18,12],[30,5],[45,2],[60,3],[74,8],[86,17],[94,28],[97,40],[96,48],[91,55],[84,58],[77,59],[69,59],[60,61],[50,63],[40,62],[31,58],[24,52],[20,45],[19,39],[15,36],[11,35]],"SULCUS":[[21,41],[31,44],[43,45],[55,43],[64,39],[69,34]],"TEMPORAL":[[21,41],[31,44],[43,45],[55,43],[64,39],[69,34],[72,43],[71,52],[69,59],[60,61],[50,63],[40,62],[31,58],[24,52],[20,45]],"CBL":[[70,52],[79,50],[88,53],[93,59],[92,66],[85,70],[76,69],[70,63],[68,57]],"FOLIA":[[[72,57],[80,54],[89,57]],[[71,62],[80,58],[90,61]],[[73,66],[81,63],[88,65]],[[77,69],[83,67],[86,68]]],"STEM":[[65,58],[68,64],[68,71],[64,77],[59,81],[54,82],[56,74],[56,66],[54,60],[57,56]],"FOLDS":[[[14,25],[22,18],[31,17],[37,12]],[[32,9],[39,15],[47,13],[54,15]],[[57,8],[63,15],[73,13],[81,17]],[[85,15],[90,21],[94,24],[97,30]],[[12,33],[20,27],[28,30],[35,27]],[[40,23],[48,18],[54,24],[62,21]],[[66,18],[74,14],[82,21],[89,20]],[[91,30],[95,27],[97,33]],[[28,52],[36,56],[46,57],[57,55]],[[61,53],[66,49],[70,44]],[[34,50],[44,51],[54,50],[62,47]],[[32,58],[42,60],[52,60],[60,57]]],"BAND":[[37,49],[43,51],[49,51],[54,49],[53,55],[50,59],[45,61],[40,60],[37,57],[37,53]]};
+  // one closed or open spline through points, in the brain's own coordinates
+  function brainPath(pts, closed, sx, sy, ox, oy) {
+    const P = pts.map(([x, y]) => ({ x: ox + x * sx, y: oy + y * sy }));
+    const n = P.length, dist = (a, b) => Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const u = P.map((q, i) => {
+      const a = closed ? P[(i - 1 + n) % n] : P[Math.max(i - 1, 0)], b = closed ? P[(i + 1) % n] : P[Math.min(i + 1, n - 1)];
+      const dx = b.x - a.x, dy = b.y - a.y, m = Math.hypot(dx, dy) || 1;
+      return { x: dx / m, y: dy / m };
+    });
+    let d = `M${P[0].x.toFixed(1)} ${P[0].y.toFixed(1)}`;
+    const last = closed ? n : n - 1;
+    for (let i = 0; i < last; i += 1) {
+      const j = (i + 1) % n, k = dist(P[i], P[j]) / 3;
+      d += `C${(P[i].x + u[i].x * k).toFixed(1)} ${(P[i].y + u[i].y * k).toFixed(1)} ${(P[j].x - u[j].x * k).toFixed(1)} ${(P[j].y - u[j].y * k).toFixed(1)} ${P[j].x.toFixed(1)} ${P[j].y.toFixed(1)}`;
+    }
+    return d + (closed ? 'Z' : '');
+  }
+  // the brain drawing: outline with its folds, the lateral sulcus, a soft tint on the temporal lobe, the cerebellum and the brainstem
+  function brainGroup(sx, sy, ox, oy, labels) {
+    const cream = css('--cream', '#FBE9CF'), coral = css('--coral', '#F28B74'), bg = css('--bg', '#17171B');
+    const g = s('g', { class: 'brain' });
+    const P = (pts, closed) => brainPath(pts, closed, sx, sy, ox, oy);
+    const at = (x, y) => ({ x: ox + x * sx, y: oy + y * sy });
+    const line = (d, o, w, fill) => s('path', { d, fill: fill || 'none', stroke: cream, 'stroke-opacity': o, 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+    g.append(line(P(BRAIN.CBL, true), 1, 2.2, bg));
+    BRAIN.FOLIA.forEach((f) => g.append(line(P(f, false), 0.5, 1.3)));
+    g.append(line(P(BRAIN.STEM, true), 1, 2.2, bg));
+    g.append(s('path', { d: P(BRAIN.TEMPORAL, true), fill: coral, 'fill-opacity': 0.09, stroke: 'none' }));
+    g.append(line(P(BRAIN.CEREBRUM, true), 1, 2.6));
+    BRAIN.FOLDS.forEach((f) => g.append(line(P(f, false), 0.42, 1.8)));
+    g.append(line(P(BRAIN.SULCUS, false), 0.95, 3.4));
+    const band = s('path', { d: P(BRAIN.BAND, true), fill: coral, 'fill-opacity': 0.5, stroke: coral, 'stroke-width': 2 });
+    g.append(band);
+    if (labels) {
+      const a = at(30, 62), b = at(45, 55);
+      g.append(line(`M${(a.x - 40).toFixed(0)} ${(a.y + 70).toFixed(0)} L${(a.x - 26).toFixed(0)} ${(a.y + 44).toFixed(0)} L${a.x.toFixed(0)} ${a.y.toFixed(0)}`, 0.55, 1.4));
+      g.append(gfxText(a.x - 40, a.y + 86, labels.lobe, { 'text-anchor': 'middle' }));
+      g.append(line(`M${(b.x + 150).toFixed(0)} ${(b.y - 190).toFixed(0)} L${(b.x + 96).toFixed(0)} ${(b.y - 190).toFixed(0)} L${b.x.toFixed(0)} ${b.y.toFixed(0)}`, 0.55, 1.4));
+      g.append(gfxText(b.x + 156, b.y - 185, labels.sample));
+    }
+    return { g, band };
+  }
+  /* The data scene: six steps in one drawing. The brain, the pathologists' grading, the block of tissue,
+     the nuclei, one nucleus opened, and one dot per donor landing on a chart. */
   function dataScene() {
-    const cream = css('--cream', '#FBE9CF'), coral = css('--coral', '#F28B74'), peri = css('--peri', '#8F92E6'), muted = css('--muted', '#B2ABA0'), line = css('--line', '#6B6B70');
-    const svg = s('svg', { class: 'dscene', viewBox: '0 0 480 300', role: 'img' });
-    const stroke = (el, o, w) => { el.setAttribute('fill', 'none'); el.setAttribute('stroke', cream); el.setAttribute('stroke-opacity', o); el.setAttribute('stroke-width', w); el.setAttribute('stroke-linecap', 'round'); el.setAttribute('stroke-linejoin', 'round'); return el; };
-    // the brain, in its own coordinates (260 x 220), drawn at (150, 34)
-    const brain = s('g', { transform: 'translate(150 34)' });
-    const outline = s('path', { d: 'M20 95 C8 55 38 14 82 12 C100 -4 150 -4 172 14 C215 8 250 40 244 76 C262 100 250 138 222 140 C214 158 184 164 168 152 C150 168 112 168 96 150 C60 156 24 134 20 95 Z' });
-    outline.setAttribute('fill', cream); outline.setAttribute('fill-opacity', 0.06); outline.setAttribute('stroke', cream); outline.setAttribute('stroke-width', 2.6); outline.setAttribute('stroke-linejoin', 'round');
-    const folds = ['M50 70 C66 50 86 66 104 46', 'M112 36 C132 60 152 40 176 56', 'M48 108 C78 92 96 116 124 98', 'M140 92 C164 72 190 100 218 82', 'M80 132 C106 118 126 138 152 124'].map((d) => stroke(s('path', { d }), 0.35, 2));
-    const cerebellum = stroke(s('path', { d: 'M150 150 C164 176 202 184 226 166 C218 148 192 142 170 146 Z' }), 0.8, 2.4);
-    const stem = stroke(s('path', { d: 'M124 156 C126 178 132 192 142 208' }), 0.8, 2.4);
-    const region = s('path', { d: 'M40 118 C70 108 100 124 128 134 C120 150 100 156 78 148 C54 142 40 132 40 118 Z', fill: coral, 'fill-opacity': 0.4 });
-    brain.append(outline, ...folds, cerebellum, stem, region);
-    // the tissue block
-    const block = s('g');
-    const slab = s('rect', { x: -23, y: -20, width: 46, height: 40, rx: 8, fill: peri, 'fill-opacity': 0.55, stroke: cream, 'stroke-width': 1.6, 'vector-effect': 'non-scaling-stroke' });
-    block.append(slab);
-    // the nuclei: one dot each. The first is the one that opens in step 4.
-    const rnd = seeded(5);
-    const cells = list(data.cellTypes);
-    const N = 27;
-    const dots = [];
+    const cream = css('--cream', '#FBE9CF'), coral = css('--coral', '#F28B74'), peri = css('--peri', '#8F92E6'), muted = css('--muted', '#B2ABA0');
+    const svg = s('svg', { class: 'dscene', viewBox: '0 0 520 340', role: 'img' });
+    const labels = (data.video || {}).brainLabels || {};
+    const B = brainGroup(2.5, 2.5, 96, 24, labels);
+    const brain = B.g;
+    svg.append(brain);
+    // 2: the four pathology levels, as columns that fill with the real number of donors
+    const grading = s('g', { opacity: 0 });
+    const gr = groupingOf('adnc'), counts = list(gr && gr.order).map((name) => ({ name, n: list(data.donors).filter((d) => String(d.adnc) === String(name)).length }));
+    const maxN = Math.max(1, ...counts.map((c) => c.n));
+    const colW = 96, colH = 150, gx0 = 72, gy0 = 56;
+    const bars = counts.map((c, i) => {
+      const x = gx0 + i * colW, full = colH * (c.n / maxN);
+      grading.append(s('rect', { x, y: gy0, width: colW - 24, height: colH, fill: 'none', stroke: cream, 'stroke-opacity': 0.3, 'stroke-width': 1.5, 'stroke-dasharray': '2 6' }));
+      const bar = s('rect', { x, y: gy0 + colH, width: colW - 24, height: 0, fill: coral, 'fill-opacity': 0.5, stroke: coral, 'stroke-width': 1.5 });
+      const num = s('text', { x: x + (colW - 24) / 2, y: gy0 + colH + 26, 'text-anchor': 'middle', fill: cream, 'font-size': 17, 'font-family': css('--dot', 'monospace'), 'font-weight': 700 }, '0');
+      grading.append(bar, num, gfxMono(x + (colW - 24) / 2, gy0 + colH + 46, c.name, { 'text-anchor': 'middle', 'font-size': 11 }));
+      return { bar, num, c, full, top: gy0 + colH };
+    });
+    svg.append(grading);
+    // the tissue block, the nuclei, the opened nucleus and the chart
+    const block = s('g', { opacity: 0 });
+    block.append(s('rect', { x: -26, y: -22, width: 52, height: 44, rx: 8, fill: peri, 'fill-opacity': 0.5, stroke: cream, 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke' }));
+    svg.append(block);
+    const rnd = seeded(5), cells = list(data.cellTypes), N = 26, dots = [];
     for (let i = 0; i < N; i += 1) {
       const c = cells.length ? colourOf(cells[i % cells.length]) : peri;
-      const el = s('circle', { cx: 0, cy: 0, r: 1, fill: c });
-      const home = { x: (rnd() - 0.5) * 34, y: (rnd() - 0.5) * 28 };
-      let p3; do { p3 = { x: 40 + rnd() * 400, y: 42 + rnd() * 216 }; } while (i > 0 && Math.hypot(p3.x - 240, p3.y - 150) < 78);
-      dots.push({ el, home, p3: i === 0 ? { x: 120, y: 120 } : p3 });
+      const el = s('circle', { cx: 0, cy: 0, r: 1, fill: c, opacity: 0 });
+      let p3; do { p3 = { x: 70 + rnd() * 380, y: 60 + rnd() * 220 }; } while (i > 0 && Math.hypot(p3.x - 260, p3.y - 170) < 76);
+      dots.push({ el, home: { x: (rnd() - 0.5) * 38, y: (rnd() - 0.5) * 32 }, p3: i === 0 ? { x: 150, y: 130 } : p3 });
+      svg.append(el);
     }
     const hero = dots[0].el;
     hero.setAttribute('stroke', cream); hero.setAttribute('stroke-width', 1.6); hero.setAttribute('vector-effect', 'non-scaling-stroke'); hero.setAttribute('stroke-opacity', 0);
-    // the strands inside the opened nucleus, counted one by one
-    const strandsG = s('g', { transform: 'translate(240 150)' });
+    const strands = s('g', { transform: 'translate(260 170)', opacity: 0 });
     const strandPaths = [];
     for (let i = 0; i < 7; i += 1) {
-      const a = (i / 7) * Math.PI * 2 - Math.PI / 2, r0 = 22 + (i % 2) * 10;
-      const x = Math.cos(a) * r0, y = Math.sin(a) * r0;
-      const p = stroke(s('path', { d: `M${x - 10} ${y - 4} q6 -8 10 0 t10 0 t8 -2` }), 0.9, 3);
-      p.setAttribute('transform', `rotate(${(a * 180 / Math.PI) + 90} ${x} ${y})`);
-      strandsG.append(p); strandPaths.push(p);
+      const a = (i / 7) * Math.PI * 2 - Math.PI / 2, r0 = 24 + (i % 2) * 11, x = Math.cos(a) * r0, y = Math.sin(a) * r0;
+      const p = s('path', { d: `M${x - 11} ${y - 4} q6 -9 11 0 t11 0 t9 -2`, fill: 'none', stroke: cream, 'stroke-width': 3, 'stroke-linecap': 'round', transform: `rotate(${(a * 180 / Math.PI) + 90} ${x} ${y})` });
+      strands.append(p); strandPaths.push(p);
     }
-    // a chart frame: axes, a zero-based baseline, ticks and faint columns
-    const chart = s('g');
-    chart.append(stroke(s('line', { x1: 70, y1: 38, x2: 70, y2: 252 }), 0.7, 2), stroke(s('line', { x1: 70, y1: 252, x2: 450, y2: 252 }), 0.7, 2));
-    [202, 152, 102, 52].forEach((y) => { chart.append(stroke(s('line', { x1: 64, y1: y, x2: 450, y2: y }), 0.13, 1)); chart.append(stroke(s('line', { x1: 62, y1: y, x2: 70, y2: y }), 0.7, 2)); });
-    [0, 1, 2].forEach((i) => chart.append(stroke(s('line', { x1: 133 + i * 127, y1: 252, x2: 133 + i * 127, y2: 258 }), 0.7, 2)));
-    chart.append(s('rect', { x: 196, y: 120, width: 120, height: 76, rx: 4, fill: cream, 'fill-opacity': 0.05 }), stroke(s('line', { x1: 196, y1: 158, x2: 316, y2: 158 }), 0.25, 2));
-    svg.append(chart, brain, block, ...dots.slice(1).map((d) => d.el), hero, strandsG);
+    svg.append(strands);
+    const chart = s('g', { opacity: 0 });
+    const cx0 = 150, cy0 = 44, cw = 300, ch = 230;
+    chart.append(s('line', { x1: cx0, y1: cy0, x2: cx0, y2: cy0 + ch, stroke: cream, 'stroke-opacity': 0.7, 'stroke-width': 2 }), s('line', { x1: cx0, y1: cy0 + ch, x2: cx0 + cw, y2: cy0 + ch, stroke: cream, 'stroke-opacity': 0.7, 'stroke-width': 2 }));
+    [0, 1, 2, 3].forEach((k) => { chart.append(s('rect', { x: cx0 + 24 + k * 68, y: cy0 + 10, width: 44, height: ch - 10, rx: 3, fill: 'none', stroke: cream, 'stroke-opacity': 0.25, 'stroke-width': 1.5, 'stroke-dasharray': '1 5' })); chart.append(gfxMono(cx0 + 46 + k * 68, cy0 + ch + 20, counts[k] ? counts[k].name : '', { 'text-anchor': 'middle', 'font-size': 10 })); });
+    svg.append(chart);
 
     const tf = (x, y, k) => `translate(${x}px, ${y}px) scale(${k})`;
     const ease = 'cubic-bezier(.2,.8,.2,1)';
     const put = (el, st, animate) => {
-      el.style.transition = animate ? `transform ${st.d || 900}ms ${st.ease || ease} ${st.delay || 0}ms, opacity ${st.od || 500}ms ease ${st.odelay != null ? st.odelay : (st.delay || 0)}ms` : 'none';
+      el.style.transition = animate ? `transform ${st.d || 900}ms ${ease} ${st.delay || 0}ms, opacity ${st.od || 500}ms ease ${st.odelay != null ? st.odelay : (st.delay || 0)}ms` : 'none';
       if (st.x != null) el.style.transform = tf(st.x, st.y, st.k);
       el.style.opacity = st.o;
     };
     let token = 0;
     function set(step, animate) {
-      const t = ++token;
-      const A = animate && !still();
-      // brain and its region
-      brain.style.transition = A ? 'opacity 700ms ease' : 'none'; brain.style.opacity = [1, 1, 0.14, 0.1, 0][step];
-      region.style.transition = A ? 'opacity 500ms ease' : 'none'; region.style.opacity = step === 1 ? 1 : 0;
-      // the block lifts out of the side of the brain, then breaks up
-      put(block, step === 0 ? { x: 234, y: 170, k: 0.25, o: 0 } : step === 1 ? { x: 84, y: 190, k: 2.4, o: 1, delay: 0, odelay: 0, od: 300 } : { x: 84, y: 190, k: 2.4, o: 0, od: 500, delay: 0 }, A);
-      if (step === 1 && A) { block.style.transition = `transform 1100ms ${ease} 350ms, opacity 300ms ease 0ms`; }
-      dots.forEach((d, i) => {
-        const e = d.el;
-        const inBlock = { x: 84 + d.home.x * 2.4, y: 190 + d.home.y * 2.4, k: 3.1, o: 0.9 };
-        if (step === 0) put(e, { x: 234, y: 170, k: 0.1, o: 0 }, A);
-        else if (step === 1) put(e, Object.assign({ delay: 350, od: 400, odelay: 350, d: 1100 }, inBlock), A);
-        else if (step === 2) put(e, { x: d.p3.x, y: d.p3.y, k: i === 0 ? 8 : 6.5, o: 1, d: 1100, delay: i * 28, od: 500 }, A);
-        else if (step === 3) { put(e, i === 0 ? { x: 240, y: 150, k: 62, o: 1, d: 900 } : { x: d.p3.x, y: d.p3.y, k: 4.2, o: 0.32, d: 700 }, A); }
-        else put(e, i === 0 ? { x: 240, y: 70, k: 9, o: 1, d: 800 } : { x: 240, y: 70, k: 9, o: 0, d: 800, delay: i * 14, odelay: 520, od: 300 }, A);
+      const t = ++token, A = animate && !still();
+      brain.style.transition = A ? 'opacity 700ms ease' : 'none';
+      brain.style.opacity = [1, 0.12, 1, 0.12, 0.08, 0][step];
+      B.band.style.transition = A ? 'opacity 500ms ease' : 'none';
+      B.band.style.opacity = step === 0 || step === 2 ? 1 : 0;
+      grading.style.transition = A ? 'opacity 600ms ease' : 'none';
+      grading.style.opacity = step === 1 ? 1 : 0;
+      bars.forEach((b, i) => {
+        const on = step === 1;
+        b.bar.style.transition = A ? `height 900ms ${ease} ${i * 160}ms, y 900ms ${ease} ${i * 160}ms` : 'none';
+        b.bar.setAttribute('height', on ? b.full : 0); b.bar.setAttribute('y', on ? b.top - b.full : b.top);
+        if (!on) { b.num.textContent = '0'; return; }
+        if (!A) { b.num.textContent = String(b.c.n); return; }
+        const t0 = performance.now() + i * 160, run = (now) => { if (token !== t) return; const k = Math.max(0, Math.min(1, (now - t0) / 900)); b.num.textContent = String(Math.round(b.c.n * easeIO(k))); if (k < 1) requestAnimationFrame(run); };
+        requestAnimationFrame(run);
       });
-      // the opened nucleus: a ring, then strands drawn and counted one after another
+      // the block lifts out of the temporal lobe, then breaks into nuclei
+      const bandBox = B.band.getBBox ? B.band.getBBox() : { x: 190, y: 160, width: 30, height: 30 };
+      const bx = bandBox.x + bandBox.width / 2, by = bandBox.y + bandBox.height / 2;
+      put(block, step < 2 ? { x: bx, y: by, k: 0.25, o: 0 } : step === 2 ? { x: 150, y: 170, k: 2.1, o: 1, delay: 0, odelay: 0, od: 300 } : { x: 150, y: 170, k: 2.1, o: 0, od: 500 }, A);
+      if (step === 2 && A) block.style.transition = `transform 1100ms ${ease} 350ms, opacity 300ms ease 0ms`;
+      dots.forEach((d, i) => {
+        const el = d.el, inBlock = { x: 150 + d.home.x * 2.1, y: 170 + d.home.y * 2.1, k: 2.8, o: 0.9 };
+        if (step < 2) put(el, { x: bx, y: by, k: 0.1, o: 0 }, A);
+        else if (step === 2) put(el, Object.assign({ delay: 350, od: 400, odelay: 350, d: 1100 }, inBlock), A);
+        else if (step === 3) put(el, { x: d.p3.x, y: d.p3.y, k: i === 0 ? 7 : 6, o: 1, d: 1100, delay: i * 26, od: 500 }, A);
+        else if (step === 4) put(el, i === 0 ? { x: 260, y: 170, k: 58, o: 1, d: 900 } : { x: d.p3.x, y: d.p3.y, k: 4, o: 0.3, d: 700 }, A);
+        else put(el, i === 0 ? { x: 260, y: 90, k: 9, o: 1, d: 800 } : { x: 260, y: 90, k: 9, o: 0, d: 800, delay: i * 12, odelay: 520, od: 300 }, A);
+      });
       hero.style.transition = A ? 'fill-opacity 600ms ease, stroke-opacity 600ms ease, fill 500ms ease' : 'none';
-      hero.setAttribute('fill-opacity', step === 3 ? 0.14 : 1); hero.style.strokeOpacity = step === 3 ? 0.9 : 0;
-      hero.style.fill = step === 4 ? coral : (cells.length ? colourOf(cells[0]) : peri);
-      strandsG.style.transition = A ? 'opacity 400ms ease' : 'none'; strandsG.style.opacity = step === 3 ? 1 : 0;
+      hero.setAttribute('fill-opacity', step === 4 ? 0.14 : 1);
+      hero.style.strokeOpacity = step === 4 ? 0.9 : 0;
+      hero.style.fill = step === 5 ? coral : (cells.length ? colourOf(cells[0]) : peri);
+      strands.style.transition = A ? 'opacity 400ms ease' : 'none';
+      strands.style.opacity = step === 4 ? 1 : 0;
       strandPaths.forEach((p, i) => {
         const L = p.getTotalLength ? p.getTotalLength() : 40;
         p.style.strokeDasharray = L;
         p.style.transition = A ? `stroke-dashoffset 500ms ease ${600 + i * 130}ms, stroke 300ms ease ${1500 + i * 260}ms` : 'none';
-        p.style.strokeDashoffset = step === 3 ? 0 : L;
-        p.style.stroke = step === 3 ? coral : cream;
+        p.style.strokeDashoffset = step === 4 ? 0 : L;
+        p.style.stroke = step === 4 ? coral : cream;
       });
-      // the chart arrives, and the single dot drops on to it
-      chart.style.transition = A ? 'opacity 700ms ease 450ms' : 'none'; chart.style.opacity = step === 4 ? 1 : 0;
-      if (step === 4) {
-        const drop = { x: 258, y: 158, k: 9, o: 1, d: 750, ease: 'cubic-bezier(.3,1.6,.5,1)' };
+      chart.style.transition = A ? 'opacity 700ms ease 450ms' : 'none';
+      chart.style.opacity = step === 5 ? 1 : 0;
+      if (step === 5) {
+        const drop = { x: 218, y: 180, k: 9, o: 1, d: 750, ease: 'cubic-bezier(.3,1.6,.5,1)' };
         if (A) setTimeout(() => { if (token === t) put(hero, drop, true); }, 900); else put(hero, drop, false);
       }
     }
     set(0, false);
     return { svg, set };
   }
-
   function secVideo(def, n) {
     const v = data.video || {};
     const steps = list(data.dataSteps);
@@ -1483,7 +1549,8 @@
     function render(animate) {
       scene.set(step, animate);
       scene.svg.setAttribute('aria-label', (steps[step] || {}).alt || '');
-      caption.textContent = fill((steps[step] || {}).caption || '');
+      richScreen();
+      caption.replaceChildren(...richNodes((steps[step] || {}).caption || ''));
       stepNote.textContent = fill(v.stepLabel, { n: step + 1, total: steps.length });
       [...dots.children].forEach((li, i) => { li.classList.toggle('on', i <= step); li.classList.toggle('cur', i === step); });
       foot.hidden = step !== last;
